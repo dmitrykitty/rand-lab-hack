@@ -32,8 +32,16 @@ class QuestionAnalyzer {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Set<String> STOP_WORDS = Set.of("oraz", "który", "która", "które", "jakie", "jaki", "jaka",
             "jakim", "czego", "jakich", "jest", "można", "może", "według", "ile", "czy", "dla", "się", "jak", "kiedy");
+    private static final Set<String> HELP_QUESTIONS = Set.of(
+            "co umiesz", "co potrafisz", "co robisz", "co możesz zrobić", "w czym możesz pomóc",
+            "w czym możesz mi pomóc", "jakie pytania mogę zadać", "jak działa asystent");
 
     private final ClientRepository clients;
+
+    boolean asksAboutCapabilities(String question) {
+        String text = question.toLowerCase(Locale.ROOT).replaceAll("[?!.,]+$", "").strip().replaceAll("\\s+", " ");
+        return HELP_QUESTIONS.contains(text);
+    }
 
     Optional<Client> resolveClient(String question, Integer clientId, Account user) {
         if (clientId != null) {

@@ -12,7 +12,10 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -45,6 +48,7 @@ public class RegulationIndexer {
     private final RegulationIndexStateRepository states;
     private final RegulationParser parser;
     private final EmbeddingModel embeddingModel;
+    private final ChatModel chatModel;
     private final TransactionTemplate transaction;
     private volatile boolean initialIndexDone;
 
@@ -54,8 +58,18 @@ public class RegulationIndexer {
         try {
             index(clients.findAll());
             fillMissingEmbeddings();
+            warmChatModel();
         } finally {
             initialIndexDone = true;
+        }
+    }
+
+    private void warmChatModel() {
+        try {
+            chatModel.call(new Prompt("OK", OllamaChatOptions.builder().numPredict(1).build()));
+            log.info("Ollama chat model warmed up");
+        } catch (RuntimeException e) {
+            log.warn("Ollama chat warm-up unavailable: {}", e.toString());
         }
     }
 

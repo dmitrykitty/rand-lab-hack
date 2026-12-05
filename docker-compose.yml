@@ -49,6 +49,9 @@ services:
     depends_on:
       import:
         condition: service_completed_successfully
+      model:
+        condition: service_completed_successfully
+        required: false
     environment:
       PGHOST: postgres
       PGDATABASE: crm
@@ -71,10 +74,13 @@ services:
       - "127.0.0.1:${CRM_PORT:-8081}:8080"
     volumes:
       - ./materialy/front/www:/usr/share/nginx/html:ro
+      - ./frontend/asystent:/usr/share/nginx/assistant/asystent:ro
       - ./docker/front.conf.template:/etc/nginx/templates/default.conf.template:ro
   ollama:
     image: ollama/ollama:latest
     profiles: [rag]
+    environment:
+      OLLAMA_KEEP_ALIVE: "-1"
     volumes:
       - modele:/root/.ollama
     healthcheck:

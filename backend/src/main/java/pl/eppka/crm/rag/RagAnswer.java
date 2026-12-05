@@ -22,6 +22,6 @@ public record RagAnswer(String clientName, Facts facts, String answer, String er
         }
     }
 
-    public record FactValue(int value, String paragraph, int point) {
+    public record FactValue(int value, String paragraph, int point, int position, String text) {
     }
 }

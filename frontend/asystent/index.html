@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Asystent regulaminów</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/lib/bootstrap.min.css">
+    <link rel="stylesheet" href="/portal.css">
+    <link rel="stylesheet" href="/asystent/asystent.css">
+    <script defer src="/asystent/asystent.js"></script>
+</head>
+<body class="assistant-app">
+<header class="navbar navbar-default navbar-static-top assistant-header">
+    <div class="shell topbar-content">
+        <h1 class="navbar-brand"><span class="znak" aria-hidden="true">AR</span> Asystent regulaminów</h1>
+        <a class="portal-link" href="/"><span aria-hidden="true">←</span> Portal klienta</a>
+    </div>
+</header>
+
+<main class="shell assistant-shell">
+    <section id="gate" class="surface gate" aria-label="Dostęp do asystenta">
+        <p id="gate-status" role="status">Sprawdzanie sesji…</p>
+        <a id="login-link" class="btn btn-primary" href="/" hidden>Zaloguj się w portalu</a>
+        <button id="retry" class="btn btn-primary" type="button" hidden>Spróbuj ponownie</button>
+        <noscript><p>Włącz JavaScript, aby korzystać z asystenta.</p></noscript>
+    </section>
+
+    <div id="workspace" hidden>
+        <div class="workspace-grid">
+            <aside class="surface client-sidebar" aria-labelledby="questions-title">
+                <div class="client-picker">
+                    <label for="client">Klient</label>
+                    <select id="client" class="form-control">
+                        <option value="">Rozpoznaj z pytania</option>
+                    </select>
+                </div>
+                <h2 id="questions-title" class="history-title">Historia pytań</h2>
+                <p id="questions-placeholder" class="field-status">Brak pytań w tej rozmowie.</p>
+                <ol id="question-list" class="question-list"></ol>
+            </aside>
+            <section class="surface conversation" aria-label="Analiza regulaminu">
+                <div class="tabs" role="tablist" aria-label="Widok asystenta">
+                    <button id="chat-tab" type="button" role="tab" aria-selected="true"
+                            aria-controls="chat-panel">Czat</button>
+                    <button id="facts-tab" type="button" role="tab" aria-selected="false"
+                            aria-controls="facts-panel" tabindex="-1">Parametry umowy</button>
+                </div>
+                <div id="chat-panel" class="chat-panel" role="tabpanel" aria-labelledby="chat-tab">
+                    <div id="chat-scroll" class="chat-scroll" tabindex="0" aria-label="Rozmowa">
+                        <div id="examples" class="examples">
+                            <h2>O co chcesz zapytać?</h2>
+                            <div class="suggestions">
+                                <button class="btn btn-default" type="button">Jaki jest okres wypowiedzenia?</button>
+                                <button class="btn btn-default" type="button">W jakim czasie firma reaguje na awarię?</button>
+                                <button class="btn btn-default" type="button">Kto rozstrzyga spory?</button>
+                                <button class="btn btn-default" type="button">Gdzie wykonywane są prace?</button>
+                                <button class="btn btn-default" type="button">Co umiesz?</button>
+                            </div>
+                        </div>
+                        <div id="history"></div>
+                    </div>
+                    <form id="question-form" class="composer">
+                        <label class="sr-only" for="question">Pytanie o regulamin</label>
+                        <div class="composer-row">
+                            <input id="question" type="text" class="form-control" maxlength="500" required
+                                   autocomplete="off" placeholder="Zapytaj o regulamin…">
+                            <button id="send" class="btn btn-primary" type="submit">Zapytaj</button>
+                        </div>
+                        <p id="chat-status" class="field-status" role="status"></p>
+                    </form>
+                </div>
+                <div id="facts-panel" role="tabpanel" aria-labelledby="facts-tab" tabindex="0" hidden>
+                    <p id="facts-status" class="field-status" role="status"></p>
+                    <div id="contract-facts"></div>
+                </div>
+            </section>
+            <aside class="surface regulation-pane" aria-labelledby="regulation-title">
+                <div class="regulation-header">
+                    <h2 id="regulation-title">Regulamin</h2>
+                    <p id="regulation-client" class="document-client" hidden></p>
+                </div>
+                <div class="document-viewer">
+                    <p id="regulation-status" class="field-status" role="status">Wybierz klienta lub otwórz cytat z odpowiedzi.</p>
+                    <div id="regulation-text" class="document-text" tabindex="0" aria-label="Treść regulaminu" hidden></div>
+                </div>
+                <form id="selection-form" class="selection-popover" aria-labelledby="selection-label" hidden>
+                    <div class="selection-header">
+                        <label id="selection-label" for="selection-question">Zapytaj o zaznaczenie</label>
+                        <button id="selection-close" class="selection-close" type="button" aria-label="Zamknij pytanie o zaznaczenie">×</button>
+                    </div>
+                    <div class="composer-row">
+                        <input id="selection-question" class="form-control" maxlength="500" required
+                               autocomplete="off" placeholder="Wpisz pytanie…">
+                        <button id="selection-send" class="btn btn-primary" type="submit">Zapytaj</button>
+                    </div>
+                    <p id="selection-status" class="field-status" role="status"></p>
+                </form>
+                <details id="source-section" class="source-section">
+                    <summary>Źródła odpowiedzi <span id="source-count" class="source-count" hidden></span></summary>
+                    <p id="source-placeholder" class="field-status">Źródła pojawią się po zadaniu pytania.</p>
+                    <ol id="source-list" class="source-list"></ol>
+                </details>
+            </aside>
+        </div>
+    </div>
+</main>
+</body>
+</html>

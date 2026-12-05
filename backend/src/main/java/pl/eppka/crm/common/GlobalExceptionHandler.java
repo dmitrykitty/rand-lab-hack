@@ -9,6 +9,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pl.eppka.crm.api.ApiController;
 import pl.eppka.crm.api.ApiError;
 import pl.eppka.crm.api.FrameCipher;
 
@@ -17,7 +18,7 @@ import pl.eppka.crm.api.FrameCipher;
  * frame {"kod": status, "blad": message}; only broken transport (no X-CRM header, undecryptable body) is plain text.
  */
 @Slf4j
-@RestControllerAdvice
+@RestControllerAdvice(assignableTypes = ApiController.class)
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
