@@ -53,6 +53,10 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
             )
             SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
                    s.char_offset AS "position", s.content AS "text",
+                   CASE WHEN CAST(:embedding AS text) IS NULL OR s.embedding IS NULL THEN NULL
+                        ELSE 1 - (s.embedding <=> CAST(:embedding AS vector)) END AS "similarity",
+                   CASE WHEN v.id IS NOT NULL AND w.id IS NOT NULL THEN 'oba'
+                        WHEN v.id IS NOT NULL THEN 'wektor' ELSE 'slowa' END AS "match",
                    COALESCE(1.0 / (60 + v.rank), 0) + COALESCE(1.0 / (60 + w.rank), 0) AS "score"
             FROM regulation_sentence s
             JOIN klienci k ON k.id = s.client_id
@@ -67,7 +71,8 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
 
     @Query(nativeQuery = true, value = """
             SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
-                   s.char_offset AS "position", s.content AS "text"
+                   s.char_offset AS "position", s.content AS "text",
+                   CAST(NULL AS double precision) AS "similarity", 'fakt' AS "match"
             FROM regulation_sentence s JOIN klienci k ON k.id = s.client_id
             WHERE s.id IN (:ids)
             ORDER BY s.char_offset
@@ -95,5 +100,11 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
         Integer getPosition();
 
         String getText();
+
+        /** Cosine similarity to the question (0–1); null for facts, selections or when the model is unavailable. */
+        Double getSimilarity();
+
+        /** How the sentence was found: "wektor", "slowa", "oba", "fakt" or "zaznaczenie". */
+        String getMatch();
     }
 }

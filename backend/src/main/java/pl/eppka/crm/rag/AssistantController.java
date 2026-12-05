@@ -88,6 +88,9 @@ public class AssistantController {
         if (context.facts() != null) {
             prefix.add(event("fakty", ParameterFacts.from(context.parameter(), context.facts())));
         }
+        if (context.warning() != null) {
+            prefix.add(event("ostrzezenie", new Text(context.warning())));
+        }
         return Flux.concat(Flux.fromIterable(prefix), rag.streamAnswer(context)
                 .map(chunk -> event("tekst", new Text(chunk)))
                 .concatWithValues(event("koniec", Map.of()))
@@ -131,11 +134,14 @@ public class AssistantController {
         }
     }
 
+    /** @param trafnosc similarity to the question rounded to 0.01 (null when not measured); @param dopasowanie how it was found */
     private record Source(int numer, Integer klientId, String klient, String paragraf,
-                          Integer punkt, Integer pozycja, String tekst) {
+                          Integer punkt, Integer pozycja, String tekst, Double trafnosc, String dopasowanie) {
         static Source from(int number, RegulationFragment fragment) {
+            Double similarity = fragment.getSimilarity() == null ? null
+                    : Math.round(fragment.getSimilarity() * 100) / 100.0;
             return new Source(number, fragment.getClientId(), fragment.getClientName(), fragment.getParagraph(),
-                    fragment.getPoint(), fragment.getPosition(), fragment.getText());
+                    fragment.getPoint(), fragment.getPosition(), fragment.getText(), similarity, fragment.getMatch());
         }
     }
 

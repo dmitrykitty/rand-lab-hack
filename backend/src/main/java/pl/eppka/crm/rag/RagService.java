@@ -43,7 +43,16 @@ public class RagService {
 
     static final String MODEL_ERROR = "Nie udało się wygenerować odpowiedzi w Ollama. Poniżej znalezione fragmenty.";
     private static final int MAX_SOURCES = 6;
-    private static final double MIN_SIMILARITY = 0.5;
+    /*
+     * Calibrated on real questions (bge-m3, best sentence similarity): answerable 0.47–0.75, near the topic but not
+     * answered by regulations 0.41–0.60, off-topic 0.35–0.49. Similarity cannot tell "answerable" from "near the
+     * topic", but it reliably rejects off-topic questions; those are answered without calling the model.
+     */
+    static final double NO_MATCH = 0.45;
+    static final double WEAK_MATCH = 0.50;
+    static final String NO_MATCH_ANSWER = "Nie znalazłem w regulaminach fragmentów, które pasują do pytania. "
+            + "Spróbuj zapytać inaczej albo wskaż klienta.";
+    static final String WEAK_MATCH_WARNING = "Znalezione fragmenty słabo pasują do pytania — odpowiedź może być niepełna.";
     private static final int CASE_INSENSITIVE_UNICODE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern WORKING_DAYS_QUESTION = Pattern.compile(
             "(?:jakie|które)\\s+(?:są\\s+)?dni\\s+robocze(?:\\s+(?:są|mamy|obowiązują))?[?!.]*",
@@ -156,14 +165,22 @@ public class RagService {
         String searchText = client.map(c -> analyzer.withoutClientName(question, c)).orElse(question);
         List<RegulationFragment> sources = search(searchText, resolvedId, user);
         String preparedAnswer = null;
+        String warning = null;
+        Double best = sources.stream().map(RegulationFragment::getSimilarity).filter(similarity -> similarity != null)
+                .max(Double::compare).orElse(null);
         if (sources.isEmpty()) {
             preparedAnswer = "Brak pasujących fragmentów regulaminów.";
+        } else if (best != null && best < NO_MATCH) {
+            preparedAnswer = NO_MATCH_ANSWER;  // clearly off-topic: do not spend 10 s of CPU on the model
+            sources = List.of();               // keyword-only hits that do not match are not shown as evidence
         } else if (client.isEmpty() && parameter != null && clientsIn(sources) > 1) {
             preparedAnswer = "Pytanie dotyczy parametru „" + parameter.getLabel() + "”, a każdy klient ma własny "
                     + "regulamin z innymi wartościami. Wskaż klienta (wybierz go z listy albo podaj nazwę w pytaniu). "
                     + "Poniżej fragmenty z regulaminów różnych klientów.";
+        } else if (best != null && best < WEAK_MATCH) {
+            warning = WEAK_MATCH_WARNING;
         }
-        return new RagContext(question, resolvedId, clientName, parameter, null, sources, preparedAnswer);
+        return new RagContext(question, resolvedId, clientName, parameter, null, sources, preparedAnswer, warning);
     }
 
     Map<ContractParameter, Facts> clientFacts(Integer clientId, Account user) {
@@ -198,7 +215,7 @@ public class RagService {
         } catch (RuntimeException e) {
             log.warn("Question embedding failed, using keyword search only: {}", e.toString());
         }
-        List<RegulationFragment> found = sentences.search(embedding, analyzer.keywords(question), MIN_SIMILARITY,
+        List<RegulationFragment> found = sentences.search(embedding, analyzer.keywords(question), NO_MATCH,
                 clientId, user.getScope());
         return unique(found).stream().limit(MAX_SOURCES).toList();
     }
@@ -290,6 +307,16 @@ public class RagService {
         @Override
         public Integer getPoint() {
             return null;
+        }
+
+        @Override
+        public Double getSimilarity() {
+            return null;
+        }
+
+        @Override
+        public String getMatch() {
+            return "zaznaczenie";
         }
     }
 }

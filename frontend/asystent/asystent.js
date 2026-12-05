@@ -118,6 +118,36 @@ function shortPlace(paragraph, point) {
     return point == null ? number : number + " pkt " + point;
 }
 
+/**
+ * How well a source matches the question. Thresholds follow the calibration in RagService: best similarity of
+ * answerable questions is ~0.47-0.75, off-topic ones stay below ~0.49; the exact value is in the tooltip.
+ */
+function relevance(source) {
+    const how = { wektor: "znaczenie", slowa: "słowa kluczowe", oba: "znaczenie i słowa kluczowe" }[source.dopasowanie];
+    if (source.dopasowanie === "fakt") {
+        return { label: "dokładne", className: "exact", title: "Zapis, w którym regulamin podaje ten parametr" };
+    }
+    if (source.dopasowanie === "zaznaczenie") {
+        return null;
+    }
+    if (source.trafnosc == null) {
+        return { label: "słowa kluczowe", className: "medium", title: "Znalezione po słowach kluczowych" };
+    }
+    const value = source.trafnosc.toFixed(2).replace(".", ",");
+    const level = source.trafnosc >= 0.6 ? ["wysoka", "high"] : source.trafnosc >= 0.5 ? ["średnia", "medium"] : ["niska", "low"];
+    return { label: level[0], className: level[1], title: "Podobieństwo do pytania: " + value + (how ? " · dopasowanie: " + how : "") };
+}
+
+function relevanceBadge(source) {
+    const info = relevance(source);
+    if (!info) {
+        return document.createTextNode("");
+    }
+    const badge = element("span", info.label, "relevance " + info.className);
+    badge.title = info.title;
+    return badge;
+}
+
 function distinctValues(fact) {
     return new Set(fact.wartosci.map(value => value.value)).size;
 }
@@ -502,10 +532,37 @@ function showSources(turn) {
             element("span", source.klient));
         heading.addEventListener("click", () => openSource(turn, source));
         const location = source.punkt == null ? source.paragraf : source.paragraf + " · pkt " + source.punkt;
+        const locationLine = element("div", location + " ", "source-location");
+        locationLine.append(relevanceBadge(source));
         card.append(heading,
-            element("div", location, "source-location"),
+            locationLine,
             element("p", source.tekst));
         sourceList.append(card);
+    }
+}
+
+/** "[2]", "[1, 3]", "[1-3, 4]" -> source numbers; the model does not always cite one source per bracket. */
+function citedNumbers(inside) {
+    const numbers = [];
+    for (const part of inside.split(",")) {
+        const range = part.trim().match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);
+        if (range) {
+            for (let n = Number(range[1]); n <= Number(range[2]) && numbers.length < 20; n++) {
+                numbers.push(n);
+            }
+        } else if (/^\d{1,3}$/.test(part.trim())) {
+            numbers.push(Number(part.trim()));
+        }
+    }
+    return numbers;
+}
+
+function appendText(turn, text) {
+    const last = turn.answer.lastElementChild;
+    if (last?.tagName === "SPAN") {
+        last.textContent += text;
+    } else {
+        turn.answer.append(element("span", text));
     }
 }
 
@@ -513,37 +570,35 @@ function appendAnswer(turn, chunk, flush = false) {
     let text = turn.pending + chunk;
     turn.pending = "";
     if (!flush) {
-        const partial = text.match(/\[\d{0,8}$/);
+        const partial = text.match(/\[[\d\s,–-]{0,24}$/);
         if (partial) {
             turn.pending = partial[0];
             text = text.slice(0, partial.index);
         }
     }
     let from = 0;
-    for (const match of text.matchAll(/\[(\d{1,8})\]/g)) {
-        const number = Number(match[1]);
-        const source = turn.sources.find(item => item.numer === number);
-        if (!source) {
+    for (const match of text.matchAll(/\[(\d{1,3}(?:\s*[-–,]\s*\d{1,3})*)\]/g)) {
+        const sources = citedNumbers(match[1])
+            .map(number => turn.sources.find(item => item.numer === number))
+            .filter(Boolean);
+        if (!sources.length) {
             continue;
         }
-        turn.answer.append(element("span", text.slice(from, match.index)));
-        const link = element("a", match[0], "citation");
-        link.href = "#" + sourceId(turn, number);
-        link.setAttribute("aria-label", "Pokaż źródło " + number);
-        link.addEventListener("click", event => {
-            event.preventDefault();
-            openSource(turn, source);
+        appendText(turn, text.slice(from, match.index));
+        sources.forEach(source => {
+            const link = element("a", "[" + source.numer + "]", "citation");
+            link.href = "#" + sourceId(turn, source.numer);
+            link.setAttribute("aria-label", "Pokaż źródło " + source.numer);
+            link.addEventListener("click", event => {
+                event.preventDefault();
+                openSource(turn, source);
+            });
+            turn.answer.append(link);
         });
-        turn.answer.append(link);
         from = match.index + match[0].length;
     }
     if (from < text.length) {
-        const last = turn.answer.lastElementChild;
-        if (last?.tagName === "SPAN") {
-            last.textContent += text.slice(from);
-        } else {
-            turn.answer.append(element("span", text.slice(from)));
-        }
+        appendText(turn, text.slice(from));
     }
 }
 
@@ -632,7 +687,8 @@ function renderTurnSources(turn) {
         chip.type = "button";
         chip.title = source.klient + " · " + source.paragraf + (source.punkt == null ? "" : ", pkt " + source.punkt);
         chip.append(element("span", "[" + source.numer + "]", "source-number"),
-            element("span", (manyRegulations ? source.klient + ", " : "") + shortPlace(source.paragraf, source.punkt)));
+            element("span", (manyRegulations ? source.klient + ", " : "") + shortPlace(source.paragraf, source.punkt)),
+            relevanceBadge(source));
         chip.addEventListener("click", () => openSource(turn, source));
         turn.sourceRow.append(chip);
     }
@@ -678,6 +734,12 @@ function onEvent(turn, name, data) {
             setChatStatus(turn.conversation, "Odpowiedź w toku…");
             appendAnswer(turn, data.tekst);
             break;
+        case "ostrzezenie": {
+            const warning = element("p", data.tekst, "turn-alert");
+            warning.setAttribute("role", "status");
+            turn.context.after(warning);
+            break;
+        }
         case "blad":
             throw new Error(data.blad || "Nie udało się wygenerować odpowiedzi.");
         case "koniec":
