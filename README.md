@@ -1,6 +1,132 @@
-# EpPKa — RE:ENGINEER 2026
+# EpPKa — odzyskany CRM i asystent regulaminów
 
-Odzyskanie danych Firebird, import do PostgreSQL, backend zgodny z dostarczonym frontendem i wyszukiwanie w regulaminach. Szczegóły protokołu i formatów danych są w `docs/api.md` i `docs/krypto.md`.
+**RE:ENGINEER 2026.** Dostaliśmy kopię zapasową starego CRM z zaszyfrowanymi danymi i załącznikami. Odzyskaliśmy z niej wszystkie dane, przenieśliśmy je do PostgreSQL i napisaliśmy nowy backend, z którym dostarczony frontend działa bez żadnej zmiany. Do tego zbudowaliśmy asystenta, który odpowiada na pytania o regulaminy klientów i od razu pokazuje, gdzie regulamin sam sobie przeczy.
+
+![Asystent regulaminów: odpowiedź z faktów, tabela wartości i zaznaczone miejsca w regulaminie](docs/img/02-fakty-sprzecznosci.png)
+
+## Wyniki w liczbach
+
+| Co | Wynik |
+|---|---|
+| Odszyfrowane wiersze bazy | **4361 / 4361**, 0 błędów HMAC |
+| Odzyskane załączniki | **272 / 272**, każdy zgodny z SHA-256 z bazy |
+| Zgodność nowego backendu z oryginalnym API | **161 / 161** odpowiedzi identycznych z zarejestrowanymi w starym systemie |
+| Jakość asystenta (pytania ze znaną odpowiedzią) | **2486 / 2487** ([raport](docs/jakosc-rag.md)) |
+| Przeanalizowane regulaminy | **103** regulaminy, 16 519 zdań, 8 parametrów umowy |
+| Wykryte sprzeczności | **617 z 824** par „klient × parametr” ma w regulaminie kilka różnych wartości (do 18) |
+| Odpowiedź o parametr umowy | **< 0,1 s**, bez modelu językowego |
+| Odpowiedź na pytanie otwarte | 5–15 s na CPU, strumieniowo, z cytatami |
+
+## Co zrobiliśmy
+
+**1. Odzyskanie danych.** Tabele Firebird nazywają się `T1`…`T8`, a treść wierszy to jeden zaszyfrowany BLOB (AES-256-CBC + HMAC-SHA256, klucze z PBKDF2). Hasło do wierszy wyciągnęliśmy z zamaskowanej tabeli napisów w `CrmApi.dll`, hasło do załączników (kontener `LGC1`) składa się z kawałków w `legacycore.exe`. Znaczenie pól `a`, `b`, `c`… ustaliliśmy po zawartości i schemacie CRM. Całą drogę, z dowodami, opisuje [`docs/kak-my-dostali-dannye.md`](docs/kak-my-dostali-dannye.md); format szyfrowania — [`docs/krypto.md`](docs/krypto.md).
+
+**2. Migracja.** Skrypty w `migracja/` robią zrzut z Firebird, odszyfrowują wiersze i pliki, sprawdzają sumy i generują jeden `import.sql` zgodny z `schemat.sql`. Import idzie w jednej transakcji, a dwa niezależne przebiegi dały bajtowo ten sam wynik.
+
+**3. Backend zgodny z frontendem.** Spring Boot 3.5 / Java 21 obsługuje szyfrowany protokół `/api` (ramki AES-GCM kluczem z „klucza USB”), sesje, role i zakresy widoczności, załączniki. Dostarczony frontend (`materialy/front/`) jest montowany w nginx tylko do odczytu i nie jest zmieniony ani o bajt. Zgodność pilnuje test kontraktowy: 161 żądań porównywanych z odpowiedziami pierwotnej implementacji.
+
+**4. Asystent regulaminów (RAG).** Osobna strona `/asystent/` (portal zostaje nietknięty), dostępna z tą samą sesją:
+
+- **Odpowiedzi z faktów.** Pytanie o parametr umowy (termin reklamacji, okres wypowiedzenia, czas reakcji, płatność, rabat, limit odpowiedzialności…) dostaje natychmiastową odpowiedź z wartości wyciągniętych z regulaminu, ze wszystkimi miejscami, w których regulamin o tym mówi.
+- **Mapa sprzeczności.** Jeśli regulamin podaje kilka wartości, asystent nie wybiera jednej „na oko”: pokazuje wszystkie, zaznacza je w treści i pozwala przechodzić między nimi (‹ 1 / 6 ›).
+- **Pytania otwarte.** „Kto rozstrzyga spory?”, „Gdzie wykonywane są prace?” — wyszukiwanie hybrydowe znajduje zdania, a lokalny model odpowiada wyłącznie na ich podstawie i cytuje je jako [1], [2]. Kliknięcie cytatu przewija regulamin do zdania.
+- **Pytania uzupełniające.** „A okres wypowiedzenia?”, „A dla Pensjonatu Jakubowski?” — asystent przenosi klienta albo temat z poprzedniego pytania i pisze, co przeniósł.
+- **Uczciwe „nie wiem”.** Gdy nic w regulaminach nie pasuje, odpowiada od razu „Nie znalazłem…”, zamiast zgadywać. Przy słabym dopasowaniu ostrzega, a przy każdym źródle pokazuje jego trafność.
+- **Pytanie o zaznaczenie.** Zaznacz fragment regulaminu i zapytaj o niego.
+- **Zakresy widoczności.** Pracownik widzi i przeszukuje tylko regulaminy swoich klientów; filtr jest w samym zapytaniu SQL, także dla wyszukiwania wektorowego.
+
+| | |
+|---|---|
+| ![Pytania uzupełniające: klient przeniesiony z poprzedniego pytania](docs/img/03-pytania-uzupelniajace.png) | ![Odpowiedź modelu z cytatem i zaznaczonym zdaniem](docs/img/04-odpowiedz-modelu.png) |
+| Pytanie uzupełniające: klient z poprzedniego pytania, 11 sprzecznych wartości | Pytanie otwarte: odpowiedź modelu z cytatem [1] i podświetlonym zdaniem |
+| ![Parametry umowy klienta](docs/img/05-parametry-umowy.png) | ![Portal klienta na nowym backendzie](docs/img/01-portal.png) |
+| „Parametry umowy”: 6 z 8 parametrów niespójnych, każde miejsce klikalne | Dostarczony portal, bez zmian, na naszym backendzie i odzyskanych danych |
+
+## Dlaczego nasze rozwiązanie
+
+- **Znaleźliśmy to, czego zwykły RAG nie zauważy.** Każdy z 103 regulaminów przeczy sam sobie: ten sam termin reklamacji występuje w nim z 6 różnymi wartościami. Typowy czat z modelem wybierze jedną z nich i odpowie pewnym tonem. Nasz asystent pokazuje wszystkie, ze wskazaniem paragrafu, i mówi wprost, że trzeba to wyjaśnić z klientem.
+- **Każdą odpowiedź da się sprawdzić jednym kliknięciem.** Cytat albo wartość w tabeli przewija regulamin do konkretnego zdania i je podświetla.
+- **Dane nie opuszczają serwera.** Model językowy i model embeddingów działają lokalnie w Ollama, bez kluczy API i bez chmury. Całość startuje jednym `docker compose up` i działa na zwykłym CPU.
+- **Szybko tam, gdzie to ważne.** Pytania o parametry umowy nie dotykają modelu językowego i odpowiadają w ułamku sekundy; model jest używany tylko do pytań otwartych i odpowiada strumieniowo.
+- **Jakość jest zmierzona, nie „na oko”.** 2472 pytania wygenerowane z faktów i 15 trudnych pytań napisanych ręcznie (literówki, odmiana nazw, pytania poza tematem, prompt injection, klient spoza zakresu): 2486 z 2487 poprawnych. Jedyny błąd jest opisany w raporcie.
+- **Zgodność potwierdzona testem, nie deklaracją.** 161 żądań porównanych z odpowiedziami oryginalnego systemu, frontend bez zmian.
+- **Zwykły, czytelny kod.** Standardowe startery Spring Boot, pakiety według funkcji (`api`, `account`, `client`, `record`, `attachment`, `rag`), testy jednostkowe, migracje Flyway. Każdy krok projektu jest opisany w [`docs/obyasneniya.md`](docs/obyasneniya.md).
+
+## Architektura
+
+```mermaid
+flowchart LR
+    Backup["Kopia Firebird<br/>+ pliki .enc"] -->|migracja/*.py<br/>odszyfrowanie, sumy| SQL["import.sql"]
+    SQL --> PG[("PostgreSQL 17<br/>+ pgvector")]
+    Browser["Przeglądarka"] --> Nginx["nginx<br/>portal bez zmian<br/>+ /asystent/"]
+    Nginx -->|/api, ramki AES-GCM| Backend["Spring Boot 3.5<br/>Java 21"]
+    Nginx -->|/asystent/api, SSE| Backend
+    Backend --> PG
+    Backend -->|embeddingi bge-m3<br/>odpowiedzi qwen2.5:3b| Ollama["Ollama<br/>(lokalnie)"]
+```
+
+Jak asystent odpowiada na pytanie:
+
+```mermaid
+flowchart TD
+    Q["Pytanie"] --> A["QuestionAnalyzer:<br/>klient (z listy, z nazwy w pytaniu albo z poprzedniego pytania)<br/>i parametr umowy"]
+    A -->|klient i parametr znane| F["Fakty z regulaminu:<br/>wszystkie wartości i miejsca,<br/>sprzeczności — bez modelu, &lt; 0,1 s"]
+    A -->|parametr bez klienta| H["Podpowiedź: wskaż klienta<br/>(każdy ma inne wartości)"]
+    A -->|pytanie otwarte| S["Wyszukiwanie hybrydowe<br/>pgvector + pełnotekstowe, RRF,<br/>filtr zakresu w SQL"]
+    S -->|podobieństwo &lt; 0,45| N["„Nie znalazłem…” — bez modelu"]
+    S -->|są pasujące zdania| L["Model lokalny odpowiada tylko<br/>z fragmentów, cytuje [1], [2]"]
+```
+
+Indeks regulaminów budowany jest przy starcie: regulamin dzielony jest na zdania z paragrafem i punktem, dla każdego zdania liczony jest embedding (bge-m3), a wartości ośmiu parametrów umowy wyciągane są do tabeli `contract_fact`. Zmiana regulaminu w CRM przebudowuje indeks tego klienta.
+
+## Technologie
+
+| Warstwa | Technologia | Po co |
+|---|---|---|
+| Odzyskanie i migracja | Python 3, `cryptography`, `firebird-driver`, Firebird 3 w Dockerze | Zrzut starej bazy, odszyfrowanie wierszy i plików, generowanie `import.sql` |
+| Backend | Java 21, Spring Boot 3.5 (Web, Data JPA, Validation, Actuator, Thymeleaf), Lombok | Protokół `/api`, sesje, role, zakresy, załączniki, asystent |
+| Baza | PostgreSQL 17, pgvector 0.8.7, `pg_trgm`, pełnotekstowe `tsvector`, Flyway | Dane CRM, indeks zdań z wektorami, rozpoznawanie nazw klientów, migracje schematu |
+| RAG | Spring AI 1.1 (ChatClient, EmbeddingModel), Ollama: `qwen2.5:3b` + `bge-m3` | Odpowiedzi strumieniowe z cytatami, wielojęzyczne embeddingi dobre dla polskiego |
+| Frontend | dostarczony `materialy/front/` bez zmian; asystent: czysty HTML/CSS/JS, SSE | Brak kroku budowania, ta sama sesja co portal |
+| Infrastruktura | Docker Compose, nginx 1.29 | Jedno polecenie uruchamia całość; profil `rag` dodaje modele; opcjonalnie GPU |
+| Testy | JUnit 5, Mockito, MockMvc; test kontraktowy i pomiar jakości w Pythonie | Zgodność z oryginałem, regresje asystenta |
+
+## Kompromisy
+
+| Decyzja | Dlaczego | Koszt |
+|---|---|---|
+| Lokalny model (Ollama, `qwen2.5:3b`) zamiast API w chmurze | Regulaminy klientów nie wychodzą poza serwer, brak kluczy i opłat, działa offline | Na CPU pytanie otwarte trwa 5–15 s. Łagodzimy to strumieniowaniem i tym, że pytania o parametry w ogóle nie idą do modelu. Na GPU wystarczy podmienić model (`docker-compose.gpu.yml`). |
+| Fakty wyciągane wzorcami zamiast przez model | Deterministycznie, natychmiast, 100 % na zestawie testowym; sprzeczności widać na tabeli, a nie w „opinii” modelu | Działa, bo regulaminy powstały z jednego szablonu. Nowe sformułowanie w regulaminie wymaga dopisania wzorca. |
+| Wyszukiwanie hybrydowe w PostgreSQL zamiast osobnej bazy wektorowej | Jedna baza, jedna transakcja; filtr zakresu widoczności w tym samym zapytaniu co podobieństwo wektorowe | Brak rerankera; jakość opiera się na RRF i progach podobieństwa. |
+| Fragment = jedno zdanie | Precyzyjne cytaty i podświetlanie dokładnie tego zdania | Mniej kontekstu w jednym fragmencie; łagodzimy to, podając modelowi do 6 zdań. |
+| Progi podobieństwa (0,45 „nie znalazłem”, 0,50 ostrzeżenie) | Pytania poza tematem nie zajmują modelu i nie dostają zmyślonej odpowiedzi | Podobieństwo nie odróżnia „odpowiedź jest” od „blisko tematu”: pytanie o pogodę w Krakowie trafia do modelu, bo „Kraków” jest w regulaminach (model wtedy odpowiada, że nie wie). |
+| Pytania uzupełniające bez stanu na serwerze (strona odsyła poprzedni kontekst) | Serwer bez pamięci rozmów, prosty i skalowalny; nie da się podejrzeć cudzej rozmowy | Przenoszony jest tylko klient i temat, nie cała historia rozmowy. |
+| Analiza pytania regułami (rdzenie słów, `word_similarity`) zamiast klasyfikatora | Natychmiast, w pełni testowalne, odporne na odmianę nazw i literówki | Ograniczony słownik synonimów; nowe sposoby pytania trzeba dopisać (pomiar je wyłapuje). |
+| Asystent jako osobna strona `/asystent/` | Regulamin zadania zabrania zmian w dostarczonym frontendzie | Druga strona zamiast okna w portalu; łączy je wspólna sesja i link powrotny. |
+
+## Szybki start
+
+```sh
+docker compose --profile rag up -d --wait --build
+```
+
+Potrzebny jest `odzyskane/import.sql` (patrz [Pełna baza](#pełna-baza)). Portal: `http://127.0.0.1:8081/`, asystent: `http://127.0.0.1:8081/asystent/`. Pierwsze uruchomienie pobiera modele i indeksuje regulaminy. Konto do pokazu tworzy `python3 scripts/demo_account.py` (patrz [Konto do pokazu](#konto-do-pokazu)).
+
+## Dokumentacja
+
+| Plik | Zawartość |
+|---|---|
+| [`docs/kak-my-dostali-dannye.md`](docs/kak-my-dostali-dannye.md) | Jak odzyskaliśmy dane i pliki, krok po kroku, z dowodami (RU) |
+| [`docs/obyasneniya.md`](docs/obyasneniya.md) | Dziennik projektu: co, dlaczego i jak sprawdzone (RU) |
+| [`docs/plan-rag.md`](docs/plan-rag.md) | Plan i etapy asystenta (RU) |
+| [`docs/jakosc-rag.md`](docs/jakosc-rag.md) | Raport z pomiaru jakości asystenta |
+| [`docs/api.md`](docs/api.md), [`docs/krypto.md`](docs/krypto.md) | Protokół API i format szyfrowania |
+
+Zrzuty ekranu w `docs/img/` odtwarza `scripts/screenshots.mjs` (instrukcja w nagłówku pliku).
+
+---
+
+# Uruchomienie i szczegóły
 
 ## Pełna baza
 

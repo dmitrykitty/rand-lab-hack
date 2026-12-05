@@ -270,7 +270,8 @@ public class RagService {
                 .collect(Collectors.joining(", ")) + " i " + distinct.getLast() + " " + facts.unit();
         return "Regulamin klienta " + clientName + " nie jest spójny: dla parametru „" + facts.label().toLowerCase()
                 + "” podaje " + distinct.size() + (fewForm(distinct.size()) ? " różne" : " różnych") + " wartości — "
-                + values + ". Wszystkie miejsca są w tabeli i zaznaczone w treści regulaminu. "
+                + values + (values.endsWith(".") ? " " : ". ")  // "mies." already ends the sentence
+                + "Wszystkie miejsca są w tabeli i zaznaczone w treści regulaminu. "
                 + "Przed podjęciem decyzji należy ustalić z klientem, która wartość obowiązuje.";
     }
 
