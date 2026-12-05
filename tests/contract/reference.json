@@ -2,9 +2,9 @@
  "exchanges": [
   {
    "step": "api GET",
-   "status": 404,
+   "status": 405,
    "kod": null,
-   "sha256": "9ba76d55cf5d044c283de252f91d4e13718501db8c179412de524cf5a93d9f92"
+   "sha256": "eae107623ea5f6f92e1577d78e4767db9fdeadd234b0b0f3c873c830c8760466"
   },
   {
    "step": "api without X-CRM",
@@ -261,26 +261,26 @@
   {
    "step": "jeden id as string",
    "status": 200,
-   "kod": 404,
-   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+   "kod": 200,
+   "sha256": "f860543c575615a4baf95677d49ee4d5eeb5105224cd49cbcc6399237e723d1f"
   },
   {
    "step": "jeden id as float",
    "status": 200,
-   "kod": 404,
-   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+   "kod": 200,
+   "sha256": "f860543c575615a4baf95677d49ee4d5eeb5105224cd49cbcc6399237e723d1f"
   },
   {
    "step": "jeden id as bool",
-   "status": 200,
-   "kod": 404,
-   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+   "status": 400,
+   "kod": null,
+   "sha256": "8dfae9fecc2785519ec0811ef47ccfd2aeb4c8acb85d1438e126258faa828224"
   },
   {
    "step": "jeden id too big",
-   "status": 200,
-   "kod": 404,
-   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+   "status": 400,
+   "kod": null,
+   "sha256": "8dfae9fecc2785519ec0811ef47ccfd2aeb4c8acb85d1438e126258faa828224"
   },
   {
    "step": "jeden missing",

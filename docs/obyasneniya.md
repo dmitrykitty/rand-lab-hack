@@ -144,6 +144,7 @@ PostgreSQL 17  ◄── backend (Python WSGI, порт 9000) ◄── nginx + 
 12. Фоновый агент написал подробный рассказ о пути к данным: [kak-my-dostali-dannye.md](kak-my-dostali-dannye.md). Каждое утверждение там помечено как проверенное прогоном или взятое из кода.
 13. Эталон ответов Python заморожен в `tests/contract/reference.json` (только хеши), Python-backend удалён, Java перенесена в корень (`pom.xml` + `src/`). Проверка по эталону: 0 расхождений (раздел 7.7).
 14. По просьбе команды Java-проект перенесён из корня в отдельную папку `backend/` (`backend/pom.xml`, `backend/src/`, `backend/Dockerfile`). Сборка и проверка по эталону: 0 расхождений.
+15. Java-backend переписан второй раз, на стандартные средства Spring Boot (Spring Data JPA, Bean Validation, `HttpSession`, Thymeleaf, Actuator), со слоями controller → service → repository → entity и единой иерархией исключений `CrmException` с `GlobalExceptionHandler`. Проверка по эталону: 0 расхождений после 5 осознанных изменений (раздел 7.5).
 
 ---
 
@@ -191,74 +192,72 @@ docker compose -f materialy/baza/docker-compose.yml down -v && docker compose -f
 
 ---
 
-## 7. Java-backend (ветка `java-backend`)
+## 7. Java-backend
 
-### 7.1. Зачем переписывали
+### 7.1. Зачем переписывали и почему дважды
 
-Python-backend (раньше лежал в `backend/`, теперь удалён) работал, но был «голым» WSGI-приложением: один `if/elif` по названию операции, SQL строками прямо в обработчиках, данные в виде `dict`, ни одного теста. Для защиты решения нужна понятная архитектура, поэтому backend переписан на **Java 21 + Spring Boot 3.5** (`backend-java/`). Поведение при этом **не менялось**: фронт неизменяемый, и любой новый формат ответа сломал бы UI.
+Python-backend (раньше лежал в `backend/`, теперь удалён) работал, но был «голым» WSGI-приложением: один `if/elif` по названию операции, SQL строками в обработчиках, данные в виде `dict`, ни одного теста. Backend переписан на **Java 21 + Spring Boot 3.5**, поведение для фронта не менялось.
+
+**Первая версия на Java была переусложнена**, и команда её справедливо забраковала: свой диспетчер с аннотациями `@ApiOperation` и реестром операций, ручной SQL на `JdbcClient`, самописные подписанные cookie сессий, свои утилиты для Base64 и пробелов. Это был собственный мини-фреймворк там, где Spring Boot всё даёт из коробки. **Вторая версия (текущая)** — обычное слоистое Spring-приложение на стандартных стартерах; своего кода только там, где Spring ничего не даёт (шифрование кадров ключом USB и старый формат хешей паролей).
 
 Что осталось как было и почему:
-- **Формат JSON для фронта** (`kod`, `dane`, `blad`, `klientId`, `nazwa`…) и **тексты ошибок** на польском. Их показывает фронт, менять нельзя.
-- **Имена таблиц и колонок** в PostgreSQL (`klienci`, `klient_id`…). Схему задали организаторы (`materialy/schemat.sql`).
-- Всё остальное (классы, методы, переменные, комментарии) **на английском**.
+- **Формат JSON для фронта** (`kod`, `dane`, `blad`, `klientId`, `nazwa`…) и **тексты ошибок** на польском: их показывает неизменяемый фронт.
+- **Имена таблиц и колонок** в PostgreSQL (`klienci`, `klient_id`…): схему задали организаторы. В Java они встречаются только в `@Table`/`@Column`.
+- Всё остальное (классы, методы, поля, комментарии) **на английском**.
 
-### 7.2. Как обрабатывается запрос
+### 7.2. Стек (стартеры Spring Boot)
+
+| Стартер / библиотека | Зачем |
+|---|---|
+| `spring-boot-starter-web` | `POST /api`, страница `/rag` |
+| `spring-boot-starter-data-jpa` + PostgreSQL | Сущности и репозитории Spring Data вместо ручного SQL |
+| `spring-boot-starter-validation` | Проверка форм аннотациями `@NotBlank`, `@Size`, `@Pattern`, `@DecimalMax` |
+| `spring-boot-starter-thymeleaf` | HTML-шаблон страницы `/rag` |
+| `spring-boot-starter-actuator` | `/actuator/health` для healthcheck в Docker |
+| Lombok | Геттеры, сеттеры, конструкторы (`@Getter`, `@Setter`, `@RequiredArgsConstructor`) |
+| Сессии | Стандартная `HttpSession` Servlet API: таймаут 30 мин, cookie `HttpOnly` + `SameSite=Strict` настроены в `application.yml` |
+
+### 7.3. Слои (`backend/src/main/java/pl/eppka/crm/`)
 
 ```
-браузер ──POST /api {"iv","d"}──► nginx (front) ──► ApiController
-                                                     │ 1. нет X-CRM → 403, тело > 40 МБ → 413
-                                                     │ 2. FrameCodec.open: AES-256-GCM ключом USB → JSON
-                                                     ▼
-                                                  ApiService (одна транзакция на запрос)
-                                                     │ 3. logowanie → AccountService.authenticate → cookie
-                                                     │ 4. иначе cookie → SessionTokens.read → AccountService.resolveSession
-                                                     │ 5. OperationRegistry: "op" → метод с @ApiOperation, проверка роли
-                                                     ▼
-                                        RecordOperations / AccountOperations / AttachmentOperations
-                                                     │ разбирают поля запроса и зовут сервисы
-                                                     ▼
-                                        RecordService / AccountService / AttachmentService  (бизнес-правила)
-                                                     ▼
-                                        RecordRepository / AccountRepository / AttachmentRepository  (SQL, JdbcClient)
-                                                     ▼
-                                                  PostgreSQL
-ответ: ApiResponse {"kod":200,"dane":…} или {"kod":4xx,"blad":…} → FrameCodec.seal → HTTP 200
+controller   ApiController (POST /api: расшифровать → ApiService → зашифровать), RagController (/rag)
+    ↓
+service      ApiService (switch по "op" → нужный сервис), AuthService, AccountService, ClientService, RecordService (контакты, дела, сделки, заказы),
+             AttachmentService, RagService, FormValidator
+    ↓
+repository   Spring Data JPA: ClientRepository, AccountRepository, ClientRecordRepository<T> (общие запросы
+             с фильтром области видимости) и его наследники для каждой таблицы
+    ↓
+entity       Client, Account, ClientScope, ClientRecord (общая часть: id, klient_id) → Contact, SupportCase,
+             Opportunity, SalesOrder, Attachment
+
+dto          ApiRequest / ApiResponse / ApiError, формы записей с валидацией (ClientForm, ContactForm, ...)
+exception    CrmException + BadRequest, Unauthorized, Forbidden, NotFound; GlobalExceptionHandler
+security     FrameCipher (AES-GCM кадры /api), PasswordHasher (старые хеши PBKDF2)
+config       CrmProperties (путь к ключу USB, адрес и модель Ollama)
 ```
 
-Ошибка любой операции откатывает всю транзакцию и не ставит cookie, так же как в Python-версии.
+### 7.4. Главные решения
 
-### 7.3. Пакеты (`backend/src/main/java/pl/eppka/crm/`)
+- **Тонкий контроллер, выбор операции в сервисе.** Фронт шлёт всё на один адрес `/api`, а операцию — в поле `op`. `ApiController` только расшифровывает запрос в `ApiRequest`, передаёт его в `ApiService` и шифрует ответ. `ApiService` проверяет вход пользователя и обычным `switch` вызывает нужный сервис. Никаких своих аннотаций и реестров.
+- **Ошибки — одна иерархия.** Базовое `CrmException(HttpStatus status, String message)`; наследники `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException` передают статус и сообщение через `super(...)`. Редкие случаи (503 от Ollama, 502 при неверной контрольной сумме файла) бросаются как `new CrmException(HttpStatus.X, ...)`. Все ловит `GlobalExceptionHandler` (`@RestControllerAdvice`) и отдаёт фронту зашифрованный кадр `{"kod": статус, "blad": сообщение}` с HTTP 200, как требует протокол. Ошибки транспорта (нет заголовка `X-CRM`, тело не расшифровывается, неверный HTTP-метод) — обычный HTTP-статус текстом.
+- **Валидация — Bean Validation на формах.** Польское сообщение записано прямо в аннотации. Фронт показывает одну ошибку, поэтому `FormValidator` выбирает первую по порядку полей (сначала «обязательно», потом «длина», потом «формат») — так же, как старый API.
+- **Область видимости — в запросах репозитория.** Пользователь с `zakres` видит только своих клиентов и их записи. Условие записано один раз в JPQL-запросах `findVisible` / `findVisibleById`; запись вне области ведёт себя как несуществующая (404).
+- **Транзакции** — `@Transactional` на методах сервисов, которые меняют данные. Удаление клиента со связанными записями падает на внешнем ключе, `GlobalExceptionHandler` превращает это в понятное сообщение 400.
+- **Безопасность сохранена:** CSRF-защита заголовком `X-CRM`, одинаковое время ответа при неверном логине и неверном пароле, смена id сессии при входе, сессия перестаёт действовать после смены роли, области или пароля (в сессии хранится их отпечаток).
 
-| Пакет | Что внутри | Ключевые классы |
-|---|---|---|
-| `web` | HTTP-слой: `/api`, `/zdrowie`, 404 для остального | `ApiController`, `HealthController`, `RequestBodies` |
-| `api` | Протокол: разбор запроса, ответы, ошибки, реестр операций | `ApiService`, `OperationRegistry`, `@ApiOperation`, `ApiException`, `RequestPayload` |
-| `crypto` | Ключ USB (Ascii85), кадры AES-GCM, хеши паролей PBKDF2 | `UsbKey`, `FrameCodec`, `PasswordHasher` |
-| `session` | Подписанные cookie сессий (HMAC-SHA256, без хранения на сервере) | `SessionTokens`, `SessionCookies` |
-| `account` | Логин, роли, администрирование учётных записей | `AccountService`, `Role`, `AccountRepository` |
-| `record` | Записи CRM: метаданные типов, валидация, области видимости | `RecordType`, `FieldSpec`, `RecordValidator`, `RecordService`, `AccessScope` |
-| `attachment` | Загрузка и скачивание файлов с проверкой SHA-256 | `AttachmentService` |
-| `rag` | Страница `/rag`: поиск фрагментов + ответ модели | `RegulationRetriever`, `FullTextRegulationRetriever`, `AnswerGenerator`, `OllamaAnswerGenerator` |
-| `config` | Настройки из переменных окружения, ключи | `CrmProperties`, `CryptoConfig` |
-
-### 7.4. Главные архитектурные решения
-
-- **`@ApiOperation` вместо `if/elif`.** Фронт шлёт всё на один адрес `/api` с полем `op`. В Java это сделано как в Spring MVC: метод помечается `@ApiOperation(value = "usun", minimumRole = Role.MANAGER)`, а `OperationRegistry` при старте собирает все такие методы в таблицу. Права проверяются декларативно, до вызова метода. Новая операция = новый метод, ядро не трогаем.
-- **Типы записей — данные, а не код.** `RecordType` описывает каждую таблицу: поля, колонки, длины, обязательность, допустимые значения (`FieldSpec`). Один `RecordValidator` и один `RecordRepository` обслуживают все пять типов. В Python то же самое было размазано по словарям `POLA`, `DLUGOSCI`, `WYMAGANE`, `WYBORY`.
-- **`AccessScope` — область видимости как объект.** Пользователь с `zakres` видит только своих клиентов и их записи. Условие SQL строится в одном месте (`AccessScope.restrict`), и запись вне области ведёт себя ровно как несуществующая (404), так что существование чужих данных не утекает.
-- **RAG через интерфейсы** `RegulationRetriever` и `AnswerGenerator`. Сейчас поиск полнотекстовый (перенос 1:1), а на следующем этапе векторный поиск подключается новой реализацией, без правок контроллера.
-- **SQL без ORM** (`JdbcClient`). Схема фиксированная и маленькая, JPA добавил бы магии без пользы. Имена таблиц и колонок берутся только из `RecordType`, значения идут через параметры, так что SQL-инъекций нет.
-- **Безопасность сохранена 1:1:** CSRF-защита заголовком `X-CRM`, одинаковое время ответа при неверном логине и неверном пароле, сессия перестаёт действовать после смены роли, области или пароля (отпечаток в cookie), в лог пишется только тип ошибки без данных клиентов.
+**Размер:** 51 файл, ~1950 строк (первая версия — 60 файлов и ~2450 строк; Python — 4 файла и ~610 строк). Основной объём Java даёт описание того, что в Python было неявным: 8 сущностей JPA (~280 строк) и 5 форм с аннотациями валидации (~400 строк).
 
 ### 7.5. Как проверяли, что Java ведёт себя как Python
 
 1. **Контрактный тест** (`tests/contract/`). Пока Python-backend ещё был в репозитории, два стека поднимались с одинаковой чистой базой: Python-эталон (`eppka-py`, порт 8082) и Java (`eppka-java`, порт 8083). Один и тот же сценарий из **161 запроса** идёт в оба, ответы сравниваются побайтно после расшифровки. Сценарий покрывает: транспортные ошибки, логин (верный, неверный, пустой, не строка), все типы списков, области видимости, валидацию дат, сумм и выбора, создание, изменение и удаление, права ролей, учётные записи (последний админ, самопонижение, смену пароля с разрывом сессии), загрузку и скачивание вложений, страницу `/rag`.
    - Сначала тест проверили сам на себе: Python против Python дал 0 расхождений, то есть он детерминирован.
    - Запуск одной командой: `tests/contract/run.sh` (пересоздаёт оба стека и сравнивает).
-   - **Нашёл две ошибки в Java:** (1) обработчики операций не вызывались из-за доступа через reflection; (2) у клиентов `klientId` был `0` вместо `null` (`wasNull()` проверялся после чтения другой колонки). После исправлений: **161 запрос, 0 расхождений**.
+   - **Нашёл две ошибки в первой Java-версии:** (1) обработчики операций не вызывались из-за доступа через reflection; (2) у клиентов `klientId` был `0` вместо `null`. После исправлений: **161 запрос, 0 расхождений**.
+   - **Вторая (текущая) версия** проверена по замороженному эталону: 156 из 161 ответа совпали побайтно. 5 отличий осознанные и внесены в эталон: `GET /api` теперь даёт корректный HTTP 405 вместо 404; `id`, переданный строкой `"1"` или дробным `1.0`, Jackson по умолчанию приводит к числу (стандартное поведение Spring), а `id` = `true` или больше 2³¹ даёт HTTP 400 «неверный запрос». Настоящий фронт таких значений не отправляет. После обновления эталона: **161 запрос, 0 расхождений**.
 2. **`migracja/sprawdz_api.py` против Java:** логин, списки, скачивание **всех** вложений со сверкой SHA-256. Результат: «API OK».
 3. **Настоящий фронт в браузере** (обфусцированный `portal.js`): логин, панель (606 клиентов, 1291 контакт), карточка клиента с вложениями, заказами, контактами и делами. Ошибок в консоли нет.
-4. **Модульные тесты** (`backend/src/test/java`, запускаются при каждой сборке образа). Совместимость криптографии проверяется на векторах, сгенерированных Python-кодом: кадр AES-GCM, хеш PBKDF2, Ascii85. Плюс валидация записей, сессии, разбор вопроса для поиска.
+4. **Модульные тесты** (`backend/src/test/java`, запускаются при каждой сборке образа): совместимость криптографии на векторах, сгенерированных Python-кодом (кадр AES-GCM, ключ Ascii85, хеш PBKDF2).
 
 ### 7.6. Как запускать
 
@@ -288,10 +287,7 @@ Python-backend (раньше лежал в `backend/`, теперь удалён
 
 ## 9. Что делать дальше
 
-1. Создать `.env` с ключом сессии:
-   ```bash
-   test -e .env || (umask 077; echo "CRM_SESSION_KEY=$(openssl rand -hex 32)" > .env)
-   ```
+1. `.env` с ключом сессии больше не нужен: backend использует стандартную `HttpSession`.
 2. Поднять стек **под отдельным именем проекта**, чтобы не задеть `eppka` из `rand_lab` (общий PostgreSQL, см. раздел 6):
    ```bash
    CRM_PORT=8083 docker compose -p eppka-java up -d --wait --build
@@ -301,6 +297,6 @@ Python-backend (раньше лежал в `backend/`, теперь удалён
    ```bash
    tests/contract/run.sh
    ```
-4. Следующий этап: RAG на эмбеддингах (pgvector + Ollama), затем проверить ответ модели на `/rag`.
+4. Следующий этап: RAG на эмбеддингах и ассистент в портале — план в [plan-rag.md](plan-rag.md). Главная находка анализа: каждый регламент противоречит сам себе (6 ключевых параметров по ~9 разных значений на документ).
 5. Перед сдачей прогнать всё с нуля: `down -v` → `up` → миграция.
 6. Закоммитить ветку `java-backend`, влить в `main` и запушить, когда всё проверено.

@@ -1,6 +1,13 @@
 server:
   port: 9000
   shutdown: graceful
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: strict
+        secure: ${CRM_SECURE_COOKIE:false}
 
 spring:
   application:
@@ -12,26 +19,27 @@ spring:
     url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:crm}
     username: ${PGUSER:crm}
     password: ${PGPASSWORD:crm}
-    hikari:
-      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  http:
+    client:
+      connect-timeout: 5s
+      read-timeout: 100s
   web:
     resources:
       add-mappings: false
-  main:
-    banner-mode: off
 
 crm:
-  # 40 Ascii85 characters = 32-byte AES key that encrypts every /api frame (the "USB key").
+  # klucz.bin: 40 znaków Ascii85 = 32-bajtowy klucz AES-256 szyfrujący każdą ramkę /api
   usb-key: ${CRM_USB_KEY:../materialy/klucz-usb/klucz.bin}
-  # Hex-encoded HMAC key for session cookies. Empty = random key per start (sessions do not survive a restart).
-  session-key: ${CRM_SESSION_KEY:}
-  secure-cookie: ${CRM_SECURE_COOKIE:false}
-  session-ttl: 30m
   ollama:
     url: ${OLLAMA_URL:http://ollama:11434}
     model: ${OLLAMA_MODEL:qwen2.5:3b}
-    timeout: 100s
 
-logging:
-  level:
-    root: INFO
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

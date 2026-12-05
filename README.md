@@ -38,10 +38,9 @@ Można również odtworzyć bazę lokalnie przez `gbak` i podać ścieżkę do k
 python -m migracja.zalaczniki odzyskane/zrzut.json --wyjscie odzyskane/pliki
 ```
 
-Przy pierwszym uruchomieniu utwórz `.env` z kluczem sesji. Jeśli plik już istnieje, zachowaj jego ustawienia i uzupełnij `CRM_SESSION_KEY`.
+Uruchomienie całości:
 
 ```sh
-test -e .env || (umask 077; echo "CRM_SESSION_KEY=$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait --build
 docker compose logs import
 ```
@@ -61,7 +60,7 @@ Portal jest dostępny na `http://127.0.0.1:8081/`. Usługa `import` wczytuje `od
 
 ## Backend (Java)
 
-Backend portalu to aplikacja Spring Boot 3.5 / Java 21: projekt Maven w katalogu `backend/` (`backend/pom.xml`, `backend/src/main/java`, `backend/src/test/java`, `backend/Dockerfile`). `docker compose up` buduje ją w kontenerze (Maven), lokalna Java nie jest potrzebna. Pliki pomocnicze kontenerów (`docker/schema.sql`, `docker/import.sql`, `docker/front.conf.template`) są w `docker/`. Pakiety: `web` (HTTP), `api` (protokół `/api`, rejestr operacji `@ApiOperation`), `crypto` (klucz USB, ramki AES-GCM, PBKDF2), `session`, `account`, `record` (typy rekordów, walidacja, zakresy), `attachment`, `rag`.
+Backend portalu to aplikacja Spring Boot 3.5 / Java 21: projekt Maven w katalogu `backend/` (`backend/pom.xml`, `backend/src/main/java`, `backend/src/test/java`, `backend/Dockerfile`). `docker compose up` buduje ją w kontenerze (Maven), lokalna Java nie jest potrzebna. Pliki pomocnicze kontenerów (`docker/schema.sql`, `docker/import.sql`, `docker/front.conf.template`) są w `docker/`. Architektura warstwowa: `controller` (`/api`, `/rag`) → `service` → `repository` (Spring Data JPA) → `entity`, oraz `dto` (żądania, odpowiedzi, formularze z Bean Validation), `exception` (`CrmException` i podklasy, `GlobalExceptionHandler`), `security` (ramki AES-GCM kluczem USB, hasła PBKDF2). Sesja to standardowa `HttpSession` (30 min, `HttpOnly`, `SameSite=Strict`).
 
 Zgodność z protokołem oryginalnego API sprawdza test kontraktowy: ten sam scenariusz 161 żądań (logowanie, listy, walidacja, uprawnienia, zakresy, konta, załączniki, `/rag`) jest porównywany z odpowiedziami zarejestrowanymi wcześniej z pierwotnej implementacji (`tests/contract/reference.json`: tylko status, `kod` i SHA-256 odpowiedzi, bez danych klientów). Skrypt tworzy osobny projekt Compose `eppka-test` na porcie 8083 z czystą bazą (potrzebny `odzyskane/import.sql` i środowisko `.venv` z migracji):
 
