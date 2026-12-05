@@ -87,7 +87,7 @@ materialy/          # materiały od organizatorów (tylko do odczytu)
 docs/               # api.md, krypto.md, notatki z RE
 migracja/           # migruj.py, krypto.py, raport
 zalaczniki/         # skrypt deszyfrowania plików
-backend/            # nowy backend
+backend/            # nowy backend (Java / Spring Boot, projekt Maven)
 rag/                # indeksowanie i wyszukiwanie
 docker-compose.yml  # cały nowy system
 ```

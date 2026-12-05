@@ -1,0 +1,37 @@
+server:
+  port: 9000
+  shutdown: graceful
+
+spring:
+  application:
+    name: crm-backend
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:crm}
+    username: ${PGUSER:crm}
+    password: ${PGPASSWORD:crm}
+    hikari:
+      maximum-pool-size: 10
+  web:
+    resources:
+      add-mappings: false
+  main:
+    banner-mode: off
+
+crm:
+  # 40 Ascii85 characters = 32-byte AES key that encrypts every /api frame (the "USB key").
+  usb-key: ${CRM_USB_KEY:../materialy/klucz-usb/klucz.bin}
+  # Hex-encoded HMAC key for session cookies. Empty = random key per start (sessions do not survive a restart).
+  session-key: ${CRM_SESSION_KEY:}
+  secure-cookie: ${CRM_SECURE_COOKIE:false}
+  session-ttl: 30m
+  ollama:
+    url: ${OLLAMA_URL:http://ollama:11434}
+    model: ${OLLAMA_MODEL:qwen2.5:3b}
+    timeout: 100s
+
+logging:
+  level:
+    root: INFO

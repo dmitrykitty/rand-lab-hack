@@ -1,6 +1,0 @@
-**
-!backend/
-!backend/*.py
-!backend/requirements.txt
-!migracja/
-!migracja/*.py

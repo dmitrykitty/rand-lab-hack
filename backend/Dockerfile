@@ -1,8 +1,14 @@
-FROM python:3.12-slim
+# syntax=docker/dockerfile:1
+FROM maven:3.9.11-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY pom.xml .
+RUN --mount=type=cache,target=/root/.m2 mvn -q -B dependency:go-offline
+COPY src src
+RUN --mount=type=cache,target=/root/.m2 mvn -q -B package
+
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY backend/*.py backend/
-COPY migracja/*.py migracja/
+COPY --from=build /build/target/crm-backend.jar app.jar
 USER 1000:1000
-CMD ["gunicorn", "--preload", "--bind", "0.0.0.0:9000", "--workers", "2", "--threads", "4", "--timeout", "120", "backend.app:z_konfiguracji()"]
+EXPOSE 9000
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]

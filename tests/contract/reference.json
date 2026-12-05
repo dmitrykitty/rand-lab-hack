@@ -1,0 +1,970 @@
+{
+ "exchanges": [
+  {
+   "step": "api GET",
+   "status": 404,
+   "kod": null,
+   "sha256": "9ba76d55cf5d044c283de252f91d4e13718501db8c179412de524cf5a93d9f92"
+  },
+  {
+   "step": "api without X-CRM",
+   "status": 403,
+   "kod": null,
+   "sha256": "c9d66623b4e83c1ca7aa35ad357a84745646c71cc3c24b3405d298abc315a0ec"
+  },
+  {
+   "step": "api garbage frame",
+   "status": 400,
+   "kod": null,
+   "sha256": "8dfae9fecc2785519ec0811ef47ccfd2aeb4c8acb85d1438e126258faa828224"
+  },
+  {
+   "step": "api wrong key frame",
+   "status": 400,
+   "kod": null,
+   "sha256": "8dfae9fecc2785519ec0811ef47ccfd2aeb4c8acb85d1438e126258faa828224"
+  },
+  {
+   "step": "api frame not an object",
+   "status": 400,
+   "kod": null,
+   "sha256": "8dfae9fecc2785519ec0811ef47ccfd2aeb4c8acb85d1438e126258faa828224"
+  },
+  {
+   "step": "anon ja",
+   "status": 200,
+   "kod": 401,
+   "sha256": "662b59f812b249a8d4b40d2eb00ac6f7b297999079723225419a2f3420db5554"
+  },
+  {
+   "step": "anon lista",
+   "status": 200,
+   "kod": 401,
+   "sha256": "662b59f812b249a8d4b40d2eb00ac6f7b297999079723225419a2f3420db5554"
+  },
+  {
+   "step": "anon no op",
+   "status": 200,
+   "kod": 401,
+   "sha256": "662b59f812b249a8d4b40d2eb00ac6f7b297999079723225419a2f3420db5554"
+  },
+  {
+   "step": "login wrong password",
+   "status": 200,
+   "kod": 401,
+   "sha256": "0aa5d8ab12d3530bb2389d5007e386ee162638d342210208169d03266b9651f5"
+  },
+  {
+   "step": "login unknown",
+   "status": 200,
+   "kod": 401,
+   "sha256": "0aa5d8ab12d3530bb2389d5007e386ee162638d342210208169d03266b9651f5"
+  },
+  {
+   "step": "login empty",
+   "status": 200,
+   "kod": 401,
+   "sha256": "0aa5d8ab12d3530bb2389d5007e386ee162638d342210208169d03266b9651f5"
+  },
+  {
+   "step": "login non-string",
+   "status": 200,
+   "kod": 401,
+   "sha256": "0aa5d8ab12d3530bb2389d5007e386ee162638d342210208169d03266b9651f5"
+  },
+  {
+   "step": "login too long",
+   "status": 200,
+   "kod": 401,
+   "sha256": "0aa5d8ab12d3530bb2389d5007e386ee162638d342210208169d03266b9651f5"
+  },
+  {
+   "step": "login t-admin",
+   "status": 200,
+   "kod": 200,
+   "sha256": "cbdb2d8c5bf970f6a6d7fc20e202110b4033aed2dbb2a29ab8868035fb1e9d34"
+  },
+  {
+   "step": "ja t-admin",
+   "status": 200,
+   "kod": 200,
+   "sha256": "cbdb2d8c5bf970f6a6d7fc20e202110b4033aed2dbb2a29ab8868035fb1e9d34"
+  },
+  {
+   "step": "login t-admin-z",
+   "status": 200,
+   "kod": 200,
+   "sha256": "4a91479abae87ac5010792143a75c768f48929afc5663acb01532a44f805c1e5"
+  },
+  {
+   "step": "ja t-admin-z",
+   "status": 200,
+   "kod": 200,
+   "sha256": "4a91479abae87ac5010792143a75c768f48929afc5663acb01532a44f805c1e5"
+  },
+  {
+   "step": "login t-kier",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f8ad4710187a428fc973f69aa73c02a8b151c6f14a2fe47ff4bc2ab72b35fbb4"
+  },
+  {
+   "step": "ja t-kier",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f8ad4710187a428fc973f69aa73c02a8b151c6f14a2fe47ff4bc2ab72b35fbb4"
+  },
+  {
+   "step": "login t-prac",
+   "status": 200,
+   "kod": 200,
+   "sha256": "722a25737040e4e594e62eef98b679ab58cfeab56b296d4ad69177b5d0499754"
+  },
+  {
+   "step": "ja t-prac",
+   "status": 200,
+   "kod": 200,
+   "sha256": "722a25737040e4e594e62eef98b679ab58cfeab56b296d4ad69177b5d0499754"
+  },
+  {
+   "step": "unknown op",
+   "status": 200,
+   "kod": 400,
+   "sha256": "2956c4ae1ae85095dd77a84256d7a70847310a2a6ed8702a6e3838bcd26e434d"
+  },
+  {
+   "step": "op not a string",
+   "status": 200,
+   "kod": 400,
+   "sha256": "2956c4ae1ae85095dd77a84256d7a70847310a2a6ed8702a6e3838bcd26e434d"
+  },
+  {
+   "step": "lista klienci",
+   "status": 200,
+   "kod": 200,
+   "sha256": "dd37f26129f3f5ee4b3e6753b8ad878b6721f78e104def15f4e2a5e1c6e8bd79"
+  },
+  {
+   "step": "lista klienci scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "5886bd6d3e20e27bb7542c9d8d371993f8c66945f5b2590af040e90e8ca7517b"
+  },
+  {
+   "step": "lista kontakty",
+   "status": 200,
+   "kod": 200,
+   "sha256": "673ecae7946f2e3945e887b74b8b151610040e8ba70ac2ace0293fdc3963ff60"
+  },
+  {
+   "step": "lista kontakty scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "8b29ea309ebf1bfdd1e9b5b912ba636c77dedd8d836d0b0af28183900e21662d"
+  },
+  {
+   "step": "lista sprawy",
+   "status": 200,
+   "kod": 200,
+   "sha256": "4bbc3a8261f7d08a2cb4f4a5a73b42ce5162cdc79ae50e739555e20c0f0f1b4c"
+  },
+  {
+   "step": "lista sprawy scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "90a1e78a051b887f5ce4e7715a8aea39b05cdb2116c0f3c1d80730f3cfc9e728"
+  },
+  {
+   "step": "lista szanse",
+   "status": 200,
+   "kod": 200,
+   "sha256": "0300a1580cb25069b3097f28adfad432d3d5026ac7ccb6ef8de45d82a1e4bd12"
+  },
+  {
+   "step": "lista szanse scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "2a596cc839e3e334313b677b84b1da31357fa5fd146fa3a91c811d29a296d4ef"
+  },
+  {
+   "step": "lista zamowienia",
+   "status": 200,
+   "kod": 200,
+   "sha256": "139827c3522d7ad2f68deb7ba71f143459986a21b9bd84130438b596eb42e575"
+  },
+  {
+   "step": "lista zamowienia scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "eed1e242b188818edb42a90567a7b28b9675c451a6e32188039a85239a6788c4"
+  },
+  {
+   "step": "lista zalaczniki",
+   "status": 200,
+   "kod": 200,
+   "sha256": "04702b841b80df7a7375c643008e727657313fc85e80a801016ea08632bd1918"
+  },
+  {
+   "step": "lista zalaczniki scoped",
+   "status": 200,
+   "kod": 200,
+   "sha256": "ababf1ef00a74d4a3f6263c7b6c63237a133b01e1614d6a8e40f0d4543acc97e"
+  },
+  {
+   "step": "lista kontakty of client 5",
+   "status": 200,
+   "kod": 200,
+   "sha256": "acee22b48ead89a761558ef717c4e53737d6268bb8d86582a6c34b7816915aa6"
+  },
+  {
+   "step": "lista klienci ignores klientId",
+   "status": 200,
+   "kod": 200,
+   "sha256": "dd37f26129f3f5ee4b3e6753b8ad878b6721f78e104def15f4e2a5e1c6e8bd79"
+  },
+  {
+   "step": "lista unknown type",
+   "status": 200,
+   "kod": 404,
+   "sha256": "3c076dadd7800e6f28085b29958d1f165999eddaf38e186454bb593dd8a0cf13"
+  },
+  {
+   "step": "lista missing type",
+   "status": 200,
+   "kod": 404,
+   "sha256": "3c076dadd7800e6f28085b29958d1f165999eddaf38e186454bb593dd8a0cf13"
+  },
+  {
+   "step": "jeden klient 1",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f860543c575615a4baf95677d49ee4d5eeb5105224cd49cbcc6399237e723d1f"
+  },
+  {
+   "step": "jeden szansa 3",
+   "status": 200,
+   "kod": 200,
+   "sha256": "6d0892da0a219a52626a50064461ace4251a9182ef4e782e3128336dd4b6bb31"
+  },
+  {
+   "step": "jeden zamowienie 7",
+   "status": 200,
+   "kod": 200,
+   "sha256": "3221655fa5e3bd7793cbd21a9bf2ab8f3a8e76ab89f6794aab91bc3e49507480"
+  },
+  {
+   "step": "jeden no id",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden id as string",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden id as float",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden id as bool",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden id too big",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden missing",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden zalacznik",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden unknown type",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden out of scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "jeden in scope",
+   "status": 200,
+   "kod": 200,
+   "sha256": "00780b392326c541d9c5c5625f22f604b2cc2560fc150d2575a1d709f521a44d"
+  },
+  {
+   "step": "lista zalaczniki for download",
+   "status": 200,
+   "kod": 200,
+   "sha256": "04702b841b80df7a7375c643008e727657313fc85e80a801016ea08632bd1918"
+  },
+  {
+   "step": "pobierz #0",
+   "status": 200,
+   "kod": 200,
+   "sha256": "c532289ec6a64c4e990fea60161fbccc1b954836508dacf01c7f9d6ad5dda58c"
+  },
+  {
+   "step": "pobierz #1",
+   "status": 200,
+   "kod": 200,
+   "sha256": "5ac69578557df5b771e2594455114eb606fb8e1f94a0295a7e62896b513d4d22"
+  },
+  {
+   "step": "pobierz #2",
+   "status": 200,
+   "kod": 200,
+   "sha256": "2878c48912c0d01fc48ad6b54e6bb375586ac8a1e69ca12774752823a9607f06"
+  },
+  {
+   "step": "pobierz #3",
+   "status": 200,
+   "kod": 200,
+   "sha256": "3fe0bda1c7a8700174bf517ef5fe2221e69a5a9432e14cadac5f237dd7ef6670"
+  },
+  {
+   "step": "pobierz #4",
+   "status": 200,
+   "kod": 200,
+   "sha256": "cbe432830bdbb470c1c01b2633399d91e18d4357007a6df9be509f550909df69"
+  },
+  {
+   "step": "pobierz #5",
+   "status": 200,
+   "kod": 200,
+   "sha256": "83b438f17d8618560d0599986a5a4e3f6bcfd30966e33f7c638311480e33a2a7"
+  },
+  {
+   "step": "pobierz #6",
+   "status": 200,
+   "kod": 200,
+   "sha256": "063bcb3655e8befe898667c58f0872ed7ba424a7a1ba4cf43c6a2f2c2c97c2c9"
+  },
+  {
+   "step": "pobierz #7",
+   "status": 200,
+   "kod": 200,
+   "sha256": "1596297b20fad7fcc723e52caf950054464669cc083499f63066f8c2a14cc677"
+  },
+  {
+   "step": "pobierz #8",
+   "status": 200,
+   "kod": 200,
+   "sha256": "a29586be28be85a1f697504499eb83d3c6ed6e72fff272d29b218f6918543fcf"
+  },
+  {
+   "step": "pobierz #9",
+   "status": 200,
+   "kod": 200,
+   "sha256": "9a664f03d820276e0a2b322d71d485fc4a2d63a0615a2a4a66fd6a4184970e6c"
+  },
+  {
+   "step": "pobierz #10",
+   "status": 200,
+   "kod": 200,
+   "sha256": "fe0fce1c24d560c926ecdffae2a5d39ed2496799350208937ac1e9038fc9cb1c"
+  },
+  {
+   "step": "pobierz #11",
+   "status": 200,
+   "kod": 200,
+   "sha256": "0aeae5032b6a3dc09dfacafcbf0f2d506f34a9d534b077e9c10f8588f5e5bf42"
+  },
+  {
+   "step": "pobierz wrong client",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "pobierz out of scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "pobierz no ids",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "dodaj klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "4cb0b2ef4bc6005031c71719041cdbcf709cd1be789d28f25e9fcc847e3fe05f"
+  },
+  {
+   "step": "jeden new klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "65eb1746bbcab1eb627a023814feade8add7e8b314b2bb17afadb988a6bcb32f"
+  },
+  {
+   "step": "dodaj klient no name",
+   "status": 200,
+   "kod": 400,
+   "sha256": "132d6b20a494d0a0cb7a1423db76fb3eb3de491cb8a8adc2f39c53fda141b47d"
+  },
+  {
+   "step": "dodaj klient bad status",
+   "status": 200,
+   "kod": 400,
+   "sha256": "761dd1248c9f1386a4115c5cb57156f3c79f02b1cb68eef33d56af4344b21f95"
+  },
+  {
+   "step": "dodaj klient long nip",
+   "status": 200,
+   "kod": 400,
+   "sha256": "e5496b2a00f873f9bca7633d535a393232ca5e67045dc5295fe99c6fd32b9f76"
+  },
+  {
+   "step": "dodaj klient nul char",
+   "status": 200,
+   "kod": 400,
+   "sha256": "2e294183aebdaf06070f8e66016da76cd808aa122999cfc91686bb0e5a8c6ec6"
+  },
+  {
+   "step": "dodaj klient dane not object",
+   "status": 200,
+   "kod": 400,
+   "sha256": "132d6b20a494d0a0cb7a1423db76fb3eb3de491cb8a8adc2f39c53fda141b47d"
+  },
+  {
+   "step": "dodaj klient non-string field",
+   "status": 200,
+   "kod": 200,
+   "sha256": "13165f413c42175bc113ef7464b33bd377d95ddbc495d410722fa3354760bf14"
+  },
+  {
+   "step": "zmien klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "4cb0b2ef4bc6005031c71719041cdbcf709cd1be789d28f25e9fcc847e3fe05f"
+  },
+  {
+   "step": "jeden changed klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "503bf0d16f6a9d906c74522bfbd61960ad396b41ab5d5c6475889eb92cc54cee"
+  },
+  {
+   "step": "zmien missing klient",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "zmien no id",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "dodaj kontakt",
+   "status": 200,
+   "kod": 200,
+   "sha256": "fa5b0361c50519d04c0428ab13c2f4f5ca15a2f8bfb987b797a3a08544184d0b"
+  },
+  {
+   "step": "dodaj kontakt no client",
+   "status": 200,
+   "kod": 400,
+   "sha256": "0cb8f75792d15c8eb8572f3b22678e6c5ecb01659152fb22f280c13e3d1efc90"
+  },
+  {
+   "step": "dodaj kontakt missing client",
+   "status": 200,
+   "kod": 400,
+   "sha256": "0cb8f75792d15c8eb8572f3b22678e6c5ecb01659152fb22f280c13e3d1efc90"
+  },
+  {
+   "step": "dodaj kontakt bad date",
+   "status": 200,
+   "kod": 400,
+   "sha256": "e4e8e446d1dc5c7156bb77d658ac7d30aa524df27744cb3f8d35d9e62caadbd8"
+  },
+  {
+   "step": "dodaj kontakt compact date",
+   "status": 200,
+   "kod": 400,
+   "sha256": "e4e8e446d1dc5c7156bb77d658ac7d30aa524df27744cb3f8d35d9e62caadbd8"
+  },
+  {
+   "step": "dodaj kontakt year zero",
+   "status": 200,
+   "kod": 400,
+   "sha256": "e4e8e446d1dc5c7156bb77d658ac7d30aa524df27744cb3f8d35d9e62caadbd8"
+  },
+  {
+   "step": "dodaj kontakt out of scope",
+   "status": 200,
+   "kod": 400,
+   "sha256": "0cb8f75792d15c8eb8572f3b22678e6c5ecb01659152fb22f280c13e3d1efc90"
+  },
+  {
+   "step": "dodaj sprawa",
+   "status": 200,
+   "kod": 200,
+   "sha256": "71e8b8a62f1d478c11a81049295a801b290708e9e4a440d0fbc038ceda3498fe"
+  },
+  {
+   "step": "jeden sprawa empty date",
+   "status": 200,
+   "kod": 200,
+   "sha256": "07bf780bc850a246bba49b4baf9bd99a9f0fa53739145f5c75bd31873b5f51e6"
+  },
+  {
+   "step": "dodaj szansa",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f6b3dd91694e846afdf19d3691c68cef28daf01ffe796bdadd0f8af9cca665d2"
+  },
+  {
+   "step": "jeden szansa amount",
+   "status": 200,
+   "kod": 200,
+   "sha256": "689b061d3745fd22efb58c7187431b2ebf1755ead6718da48280264dc8d9af6a"
+  },
+  {
+   "step": "szansa amount abc",
+   "status": 200,
+   "kod": 400,
+   "sha256": "096dfae7b0e5db9c8969be2075c3f27e50392fcd45e9a0944f0b896d86268d68"
+  },
+  {
+   "step": "szansa amount 1000000000",
+   "status": 200,
+   "kod": 400,
+   "sha256": "096dfae7b0e5db9c8969be2075c3f27e50392fcd45e9a0944f0b896d86268d68"
+  },
+  {
+   "step": "szansa amount -5",
+   "status": 200,
+   "kod": 400,
+   "sha256": "096dfae7b0e5db9c8969be2075c3f27e50392fcd45e9a0944f0b896d86268d68"
+  },
+  {
+   "step": "szansa amount 1,5",
+   "status": 200,
+   "kod": 400,
+   "sha256": "096dfae7b0e5db9c8969be2075c3f27e50392fcd45e9a0944f0b896d86268d68"
+  },
+  {
+   "step": "szansa amount .5",
+   "status": 200,
+   "kod": 200,
+   "sha256": "064913b8bd104fd1d92ce99017306da2296068c1aa7d75a3c009d56870be1c57"
+  },
+  {
+   "step": "szansa amount 7.",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f77c299a85709876d3a9733b181b22b83585fde39c4212868102c0fbc67fb2a3"
+  },
+  {
+   "step": "szansa amount 1.239",
+   "status": 200,
+   "kod": 200,
+   "sha256": "8f7362b85ecc44d3af171403cc5d02c8eadd2bff5da392812bd14cefb9ace699"
+  },
+  {
+   "step": "zmien szansa moves client",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f6b3dd91694e846afdf19d3691c68cef28daf01ffe796bdadd0f8af9cca665d2"
+  },
+  {
+   "step": "jeden moved szansa",
+   "status": 200,
+   "kod": 200,
+   "sha256": "1654eecc5137a6c9f1c47e334fbe2ff3b8f1cc676ce57de366d90c54978ee385"
+  },
+  {
+   "step": "dodaj zamowienie",
+   "status": 200,
+   "kod": 200,
+   "sha256": "ad2112f6f067029750b923998d2d00840eff6282e51401b11949da17d49b0651"
+  },
+  {
+   "step": "dodaj zalacznik via dodaj",
+   "status": 200,
+   "kod": 404,
+   "sha256": "3c076dadd7800e6f28085b29958d1f165999eddaf38e186454bb593dd8a0cf13"
+  },
+  {
+   "step": "scoped dodaj klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "51a3f5f17e001105e98dcdb0bb74f480dcb712ff266daac38b78c264207ef2ad"
+  },
+  {
+   "step": "scoped sees new klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "843f0ca0e5c11ecc6ca23aeac98fc497544d9659423b42d523eb1b84d0974ccb"
+  },
+  {
+   "step": "scoped lista after add",
+   "status": 200,
+   "kod": 200,
+   "sha256": "1be763d90bcf7396a56baec8965d3161703ccf2177e6a7339bf03379366f268f"
+  },
+  {
+   "step": "scoped zmien out of scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "zalacznik dodaj",
+   "status": 200,
+   "kod": 200,
+   "sha256": "0d33a085cb712e70f9fa30a1da7d8653c3b14c6b7db1ffc5956cd446ef4784eb"
+  },
+  {
+   "step": "zalacznik pobierz new",
+   "status": 200,
+   "kod": 200,
+   "sha256": "dd224612e44726f34ab61beb012e2222e57cdc78bbc68ce5e3e6edc1c43c47b7"
+  },
+  {
+   "step": "zalacznik bad base64",
+   "status": 200,
+   "kod": 400,
+   "sha256": "74ba50090bbd0e4b7cdd7a5165ff0c8407442fdac050878053da1d445481f328"
+  },
+  {
+   "step": "zalacznik no padding",
+   "status": 200,
+   "kod": 400,
+   "sha256": "74ba50090bbd0e4b7cdd7a5165ff0c8407442fdac050878053da1d445481f328"
+  },
+  {
+   "step": "zalacznik empty",
+   "status": 200,
+   "kod": 400,
+   "sha256": "a6cfa74b7b7171a0cd0ab32c83e0a24affb22a2696386581b73dd823e8e2fa52"
+  },
+  {
+   "step": "zalacznik no name",
+   "status": 200,
+   "kod": 400,
+   "sha256": "a6cfa74b7b7171a0cd0ab32c83e0a24affb22a2696386581b73dd823e8e2fa52"
+  },
+  {
+   "step": "zalacznik out of scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "lista zalaczniki of new client",
+   "status": 200,
+   "kod": 200,
+   "sha256": "96e201114af62c473d1232304c7b63c871d79b016e4a3b3a827cc14f96bd8b2b"
+  },
+  {
+   "step": "usun as pracownik",
+   "status": 200,
+   "kod": 403,
+   "sha256": "aa8a798e56fd2d77f6e052a4c9caa7954164f6d5066a06257c9b78991164d48b"
+  },
+  {
+   "step": "usun unknown type as pracownik",
+   "status": 200,
+   "kod": 403,
+   "sha256": "aa8a798e56fd2d77f6e052a4c9caa7954164f6d5066a06257c9b78991164d48b"
+  },
+  {
+   "step": "usun kontakt as kierownik",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "usun kontakt again",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "usun zalacznik type",
+   "status": 200,
+   "kod": 404,
+   "sha256": "3c076dadd7800e6f28085b29958d1f165999eddaf38e186454bb593dd8a0cf13"
+  },
+  {
+   "step": "usun klient with children",
+   "status": 200,
+   "kod": 400,
+   "sha256": "1a2aa07086d49a5e9c4d16612680f6d010f19cd5f6c2a0faa1761abe957cea42"
+  },
+  {
+   "step": "usun scoped klient",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "usun out of scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "usun no id",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "konta as pracownik",
+   "status": 200,
+   "kod": 403,
+   "sha256": "aa8a798e56fd2d77f6e052a4c9caa7954164f6d5066a06257c9b78991164d48b"
+  },
+  {
+   "step": "konta as kierownik",
+   "status": 200,
+   "kod": 403,
+   "sha256": "aa8a798e56fd2d77f6e052a4c9caa7954164f6d5066a06257c9b78991164d48b"
+  },
+  {
+   "step": "konta as admin",
+   "status": 200,
+   "kod": 200,
+   "sha256": "d2d78cb1aa3628f1118d03ceafc3d1d415f23d2b416da1528106a109575d6d64"
+  },
+  {
+   "step": "konta as scoped admin",
+   "status": 200,
+   "kod": 200,
+   "sha256": "7556bf6addff24093adae564cf7d8770c84ba1a4c74079413ced90f25c26fbad"
+  },
+  {
+   "step": "kontoDodaj",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "kontoDodaj duplicate",
+   "status": 200,
+   "kod": 400,
+   "sha256": "f6118e62e811c9db1f1a65407ae610688c5d22d53595ffa11a76f5d3fdd31f5d"
+  },
+  {
+   "step": "kontoDodaj bad login",
+   "status": 200,
+   "kod": 400,
+   "sha256": "51fcb2e802c11b509ce35ae1921b494560c84a3e8497fbc24d818a345f608547"
+  },
+  {
+   "step": "kontoDodaj bad scope",
+   "status": 200,
+   "kod": 400,
+   "sha256": "894cea19f37f5303b7fdbf95ff6251acf71eecfef1bdd38757cb20b80f8ea6aa"
+  },
+  {
+   "step": "kontoDodaj short password",
+   "status": 200,
+   "kod": 400,
+   "sha256": "f0488d2f051362306adab2d5e3c891b45774a8d3cc5545f5a0104b8e99931bac"
+  },
+  {
+   "step": "kontoDodaj bad role",
+   "status": 200,
+   "kod": 400,
+   "sha256": "58f6584ce53acefa5cff17e1dd10fdd0cd3c78c20fe7dbab168e8543581db299"
+  },
+  {
+   "step": "kontoDodaj no name",
+   "status": 200,
+   "kod": 400,
+   "sha256": "ae00e085d3ebd53e9a89a64ec60fc421267a19b564e706b392bc82bd8e196292"
+  },
+  {
+   "step": "kontoDodaj scoped admin forces scope",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "konta after adds",
+   "status": 200,
+   "kod": 200,
+   "sha256": "9d0aa63e905dbe92de01e9fa2299452b287a6a40449465d01990235467b6762c"
+  },
+  {
+   "step": "login new account",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f813e4b36164cc747c3a8bb75d6457a850bda126ded858644e8ec27ac97c35d5"
+  },
+  {
+   "step": "ja new account",
+   "status": 200,
+   "kod": 200,
+   "sha256": "f813e4b36164cc747c3a8bb75d6457a850bda126ded858644e8ec27ac97c35d5"
+  },
+  {
+   "step": "kontoZmien name only",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "session survives name change",
+   "status": 200,
+   "kod": 200,
+   "sha256": "5bcd4ee54cb4f54c9918d66f2160427a5e6ca0253065ed63db5dd6020b860ba4"
+  },
+  {
+   "step": "kontoZmien password",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "session dropped after password change",
+   "status": 200,
+   "kod": 401,
+   "sha256": "662b59f812b249a8d4b40d2eb00ac6f7b297999079723225419a2f3420db5554"
+  },
+  {
+   "step": "kontoZmien missing",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "kontoZmien own role",
+   "status": 200,
+   "kod": 400,
+   "sha256": "310c61d715b0d0ef6cfde75efcde5bea85087864d03816a20ef9fc80b5a75b31"
+  },
+  {
+   "step": "kontoZmien other scope",
+   "status": 200,
+   "kod": 404,
+   "sha256": "7d285fac75aa0cba25696d0ce638b6b18aefa1ae9e1fda9bc57a7d25c505233c"
+  },
+  {
+   "step": "kontoUsun self",
+   "status": 200,
+   "kod": 400,
+   "sha256": "dada1dd469f6a9974f8f4a5745b1d466fc7f118c084b0cc81a70a00fbae4ac3d"
+  },
+  {
+   "step": "kontoDodaj lone scoped admin",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "kontoUsun last admin in scope",
+   "status": 200,
+   "kod": 400,
+   "sha256": "2903f7dd280bdaced501e2a99a9dbfffd875e39bb27f55b29f6d1108a85eb995"
+  },
+  {
+   "step": "kontoZmien demote last admin",
+   "status": 200,
+   "kod": 400,
+   "sha256": "2903f7dd280bdaced501e2a99a9dbfffd875e39bb27f55b29f6d1108a85eb995"
+  },
+  {
+   "step": "kontoUsun",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "konta final",
+   "status": 200,
+   "kod": 200,
+   "sha256": "7c0e8e6632b33ee4ce630ac7c4d259c83a617cab34960afb234a7613e1ccf15a"
+  },
+  {
+   "step": "konta mutation as pracownik",
+   "status": 200,
+   "kod": 403,
+   "sha256": "aa8a798e56fd2d77f6e052a4c9caa7954164f6d5066a06257c9b78991164d48b"
+  },
+  {
+   "step": "rag anonymous",
+   "status": 401,
+   "kod": null,
+   "sha256": "7765546c859ce4c5dcaea7795fe7280b123cd90b41a77d6c592ca44872a65903"
+  },
+  {
+   "step": "rag get",
+   "status": 200,
+   "kod": null,
+   "sha256": "062a3b9039aa7051268906f50794f3685c75cba62092be75b56f0b288bc24967"
+  },
+  {
+   "step": "rag empty question",
+   "status": 400,
+   "kod": null,
+   "sha256": "6bf99a370c24670e3c418ecce32c9ee8f60a26a7ea01fe8b3b08e129593aa853"
+  },
+  {
+   "step": "rag question no hits",
+   "status": 200,
+   "kod": null,
+   "sha256": "062a3b9039aa7051268906f50794f3685c75cba62092be75b56f0b288bc24967"
+  },
+  {
+   "step": "rag question inflected",
+   "status": 200,
+   "kod": null,
+   "sha256": "062a3b9039aa7051268906f50794f3685c75cba62092be75b56f0b288bc24967"
+  },
+  {
+   "step": "rag question",
+   "status": 503,
+   "kod": null,
+   "sha256": "12c4cbadbf490ca3c3f2622aea796ca2af937dd85b55f1085fe9b335ee89030a"
+  },
+  {
+   "step": "rag question scoped",
+   "status": 200,
+   "kod": null,
+   "sha256": "062a3b9039aa7051268906f50794f3685c75cba62092be75b56f0b288bc24967"
+  },
+  {
+   "step": "wyloguj",
+   "status": 200,
+   "kod": 200,
+   "sha256": "01dc69ecb9aa0ce23010f4f1fdb198639a1f2af77f5175d3e42920f4a3202a25"
+  },
+  {
+   "step": "ja after logout",
+   "status": 200,
+   "kod": 401,
+   "sha256": "662b59f812b249a8d4b40d2eb00ac6f7b297999079723225419a2f3420db5554"
+  }
+ ]
+}

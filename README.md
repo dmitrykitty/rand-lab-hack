@@ -59,6 +59,16 @@ Portal jest dostępny na `http://127.0.0.1:8081/`. Usługa `import` wczytuje `od
 | `konta` | 4 |
 | `zakresy` | 4 |
 
+## Backend (Java)
+
+Backend portalu to aplikacja Spring Boot 3.5 / Java 21: projekt Maven w katalogu `backend/` (`backend/pom.xml`, `backend/src/main/java`, `backend/src/test/java`, `backend/Dockerfile`). `docker compose up` buduje ją w kontenerze (Maven), lokalna Java nie jest potrzebna. Pliki pomocnicze kontenerów (`docker/schema.sql`, `docker/import.sql`, `docker/front.conf.template`) są w `docker/`. Pakiety: `web` (HTTP), `api` (protokół `/api`, rejestr operacji `@ApiOperation`), `crypto` (klucz USB, ramki AES-GCM, PBKDF2), `session`, `account`, `record` (typy rekordów, walidacja, zakresy), `attachment`, `rag`.
+
+Zgodność z protokołem oryginalnego API sprawdza test kontraktowy: ten sam scenariusz 161 żądań (logowanie, listy, walidacja, uprawnienia, zakresy, konta, załączniki, `/rag`) jest porównywany z odpowiedziami zarejestrowanymi wcześniej z pierwotnej implementacji (`tests/contract/reference.json`: tylko status, `kod` i SHA-256 odpowiedzi, bez danych klientów). Skrypt tworzy osobny projekt Compose `eppka-test` na porcie 8083 z czystą bazą (potrzebny `odzyskane/import.sql` i środowisko `.venv` z migracji):
+
+```sh
+tests/contract/run.sh
+```
+
 ## Demo i sprawdzenie API
 
 Stary system demo uruchamia się osobno pod `http://127.0.0.1:8080/`.

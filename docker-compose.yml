@@ -9,7 +9,7 @@ services:
     volumes:
       - dane:/var/lib/postgresql/data
       - ./materialy/schemat.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-      - ./backend/schema.sql:/docker-entrypoint-initdb.d/20-backend.sql:ro
+      - ./docker/schema.sql:/docker-entrypoint-initdb.d/20-backend.sql:ro
     healthcheck:
       test: [CMD-SHELL, pg_isready -U crm -d crm -h 127.0.0.1]
       interval: 3s
@@ -27,7 +27,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:-crm}
     entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, -f, /bootstrap/import.sql]
     volumes:
-      - ./backend/import.sql:/bootstrap/import.sql:ro
+      - ./docker/import.sql:/bootstrap/import.sql:ro
       - type: bind
         source: ${CRM_IMPORT_SQL:-./odzyskane/import.sql}
         target: /bootstrap/dane.sql
@@ -35,10 +35,16 @@ services:
         bind:
           create_host_path: false
   backend:
+    # Java 21 / Spring Boot backend (Maven project in backend/, built inside the image, see backend/Dockerfile).
     build:
-      context: .
-      dockerfile: backend/Dockerfile
+      context: backend
     init: true
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9000/zdrowie]
+      interval: 3s
+      timeout: 3s
+      start_period: 60s
+      retries: 20
     depends_on:
       import:
         condition: service_completed_successfully
@@ -64,7 +70,7 @@ services:
       - "127.0.0.1:${CRM_PORT:-8081}:8080"
     volumes:
       - ./materialy/front/www:/usr/share/nginx/html:ro
-      - ./backend/front.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./docker/front.conf.template:/etc/nginx/templates/default.conf.template:ro
   ollama:
     image: ollama/ollama:latest
     profiles: [rag]
