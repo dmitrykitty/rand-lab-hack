@@ -6,12 +6,12 @@ Zastąpić stary CRM nowym stosem tak, żeby **niezmieniony front** (`materialy/
 
 ## Oczekiwany wynik (definition of done)
 
-- [ ] PostgreSQL wypełniony wg `materialy/schemat.sql` **pełnymi danymi z `materialy/baza/`** (nie z demo) — wszystkie 8 tabel.
-- [ ] `konta`: loginy, nazwy, role, zakresy i **oryginalne skróty haseł** (bez łamania).
-- [ ] `zalaczniki`: wszystkie 272 pliki odszyfrowane, `tresc` jako `bytea`, poprawne `rozmiar` i `sha256`, przypisane do klientów.
-- [ ] Nowy backend: front działa jak stary — logowanie istniejącymi kontami, listy/szczegóły, załączniki, filtrowanie wg ról i zakresów.
-- [ ] RAG: pytania w języku naturalnym o regulaminy (`klienci.regulamin`) → odpowiedź + źródła (klient).
-- [ ] Całość: `docker compose up` + skrypt migracji + README z instrukcją.
+- [x] PostgreSQL wypełniony wg `materialy/schemat.sql` **pełnymi danymi z `materialy/baza/`** (nie z demo) — wszystkie 8 tabel.
+- [x] `konta`: loginy, nazwy, role, zakresy i **oryginalne skróty haseł** (bez łamania).
+- [x] `zalaczniki`: wszystkie 272 pliki odszyfrowane, `tresc` jako `bytea`, poprawne `rozmiar` i `sha256`, przypisane do klientów.
+- [x] Nowy backend: front działa jak stary — logowanie istniejącymi kontami, listy/szczegóły, załączniki, filtrowanie wg ról i zakresów.
+- [ ] RAG: pytania w języku naturalnym o regulaminy (`klienci.regulamin`) → odpowiedź + źródła (klient). _(wyszukiwanie fragmentów i źródła sprawdzone 2026-12-05; odpowiedź Ollama nie testowana)_
+- [x] Całość: `docker compose up` + skrypt migracji + README z instrukcją.
 
 ## Co już wiemy
 

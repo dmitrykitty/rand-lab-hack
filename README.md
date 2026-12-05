@@ -17,6 +17,21 @@ python -m migracja.zrzut_firebird odzyskane/zrzut.json
 python -m migracja.migruj odzyskane/zrzut.json odzyskane/import.sql
 ```
 
+Bez lokalnego Pythona (np. na Windows) te same kroki można wykonać w kontenerze podłączonym do sieci bazy Firebird:
+
+```sh
+mkdir -p odzyskane
+docker run --rm --network stara-baza_default -v "$PWD:/repo" -w /repo \
+  -e FB_DSN=firebird/3050:/var/lib/firebird/data/crm.fdb python:3.12-slim bash -c '
+    apt-get update -qq && apt-get install -y -qq libfbclient2 >/dev/null &&
+    pip install -q -r migracja/requirements.txt &&
+    python -m migracja.zrzut_firebird odzyskane/zrzut.json &&
+    python -m migracja.zalaczniki odzyskane/zrzut.json &&
+    python -m migracja.migruj odzyskane/zrzut.json odzyskane/import.sql'
+```
+
+W Git Bash na Windows poprzedź polecenie `MSYS_NO_PATHCONV=1` i użyj `$(pwd -W)` zamiast `$PWD`. Repozytorium wymusza końce linii LF dla `*.sh`, `*.sql` i `*.template` (`.gitattributes`). Przy kopii pobranej wcześniej z `core.autocrlf=true` skrypt `10-odtworz.sh` ma CRLF i Firebird tworzy pustą bazę zamiast odtworzyć `crm.fbk`. Wtedy odśwież pliki (`git rm --cached -r . -q && git reset --hard`) i uruchom bazę od nowa (`down -v`).
+
 Można również odtworzyć bazę lokalnie przez `gbak` i podać ścieżkę do kopii Firebird w `FB_DSN`. `FB_USER` i `FB_PASSWORD` pozwalają zmienić domyślne dane połączenia. Poniższe polecenie sprawdza sumy i zapisuje odzyskane kopie jako `<GUID>.bin`. Oryginalne nazwy i przypisania do klientów są w JSON.
 
 ```sh
@@ -26,12 +41,12 @@ python -m migracja.zalaczniki odzyskane/zrzut.json --wyjscie odzyskane/pliki
 Przy pierwszym uruchomieniu utwórz `.env` z kluczem sesji. Jeśli plik już istnieje, zachowaj jego ustawienia i uzupełnij `CRM_SESSION_KEY`.
 
 ```sh
-test -e .env || (umask 077; python -c 'import secrets; print("CRM_SESSION_KEY=" + secrets.token_hex(32))' > .env)
+test -e .env || (umask 077; echo "CRM_SESSION_KEY=$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait --build
-docker compose exec -T postgres psql -U crm -d crm -v ON_ERROR_STOP=1 < odzyskane/import.sql
+docker compose logs import
 ```
 
-Portal jest dostępny na `http://127.0.0.1:8081/`. Import zapisuje osiem tabel w jednej transakcji i oczekuje pustej bazy docelowej. Zrzut, pliki jawne oraz SQL znajdują się w ignorowanym katalogu `odzyskane/`.
+Portal jest dostępny na `http://127.0.0.1:8081/`. Usługa `import` wczytuje `odzyskane/import.sql` (inną ścieżkę podaje `CRM_IMPORT_SQL`) przed startem backendu. Plik musi istnieć przed `docker compose up`. Import zapisuje osiem tabel w jednej transakcji, a w kolejnych uruchomieniach, gdy baza zawiera już dane, jest pomijany. Import od zera: `docker compose down -v`, potem ponownie `up`. Zrzut, pliki jawne oraz SQL znajdują się w ignorowanym katalogu `odzyskane/`.
 
 | Tabela | Wiersze w pełnym zrzucie |
 |---|---:|
@@ -63,8 +78,7 @@ FB_DSN=/sciezka/do/demo.fdb python -m migracja.zrzut_firebird odzyskane/demo.jso
 python -m migracja.migruj odzyskane/demo.json odzyskane/demo.sql \
   --pliki materialy/stary-system/core/pliki \
   --legacy-core materialy/stary-system/core/legacycore.exe
-CRM_PORT=8082 docker compose -p eppka-demo up -d --wait --build
-CRM_PORT=8082 docker compose -p eppka-demo exec -T postgres psql -U crm -d crm -v ON_ERROR_STOP=1 < odzyskane/demo.sql
+CRM_PORT=8082 CRM_IMPORT_SQL=./odzyskane/demo.sql docker compose -p eppka-demo up -d --wait --build
 python -m migracja.sprawdz_api http://127.0.0.1:8082 uczestnik
 ```
 
@@ -74,7 +88,9 @@ Po zalogowaniu otwórz `/rag` na adresie portalu. PostgreSQL wyszukuje fragmenty
 
 ```sh
 docker compose --profile rag up -d
-docker compose --profile rag exec ollama ollama pull qwen2.5:3b
+docker compose --profile rag logs -f model
 ```
+
+Usługa `model` pobiera `OLLAMA_MODEL` (domyślnie `qwen2.5:3b`) przy pierwszym uruchomieniu. Bez profilu `rag` strona `/rag` nadal pokazuje znalezione fragmenty ze źródłami i komunikat o niedostępnym modelu.
 
 Możesz ustawić `OLLAMA_MODEL` i `OLLAMA_URL` w `.env`, aby skorzystać z innej instancji Ollama. Port 8081 można zmienić przez `CRM_PORT`.
