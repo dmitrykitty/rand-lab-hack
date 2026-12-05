@@ -28,6 +28,8 @@ spring:
     baseline-on-migrate: true
     baseline-version: 0
   ai:
+    retry:
+      max-attempts: 1   # on CPU a failed answer should fail fast, not be retried for minutes
     ollama:
       base-url: ${OLLAMA_URL:http://ollama:11434}
       chat:
@@ -48,9 +50,6 @@ spring:
 crm:
   # klucz.bin: 40 znaków Ascii85 = 32-bajtowy klucz AES-256 szyfrujący każdą ramkę /api
   usb-key: ${CRM_USB_KEY:../materialy/klucz-usb/klucz.bin}
-  ollama:
-    url: ${OLLAMA_URL:http://ollama:11434}
-    model: ${OLLAMA_MODEL:qwen2.5:3b}
 
 management:
   endpoints:

@@ -18,31 +18,79 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
     void deleteByClientId(Integer clientId);
 
     /**
-     * Full-text search in regulations: each regulation is cut into overlapping windows (950 characters every 750),
-     * matched against the OR query and ranked with ts_rank_cd. Only clients visible in the scope are searched.
+     * Hybrid search over sentences of visible regulations (optionally of one client):
+     * <ul>
+     * <li>vector: cosine similarity to the question embedding (understands inflection and paraphrases),
+     *     only above {@code minSimilarity};</li>
+     * <li>keywords: PostgreSQL full-text match (exact words and numbers);</li>
+     * </ul>
+     * both rankings are merged with Reciprocal Rank Fusion: score = 1/(60 + rank) summed over the lists.
+     * Ties (the same template sentence in many regulations) are broken by id, so results are repeatable.
+     * {@code embedding} may be null (model unavailable): then only keywords are used.
      */
     @Query(nativeQuery = true, value = """
-            WITH fragments AS (
-                SELECT k.id, k.nazwa, p.start_at, substring(k.regulamin, p.start_at, 950) AS fragment
-                FROM klienci k
-                CROSS JOIN LATERAL generate_series(1, char_length(k.regulamin), 750) AS p(start_at)
-                WHERE k.regulamin <> ''
-                  AND (CAST(:scope AS text) IS NULL OR EXISTS (
-                      SELECT 1 FROM zakresy z WHERE z.klient_id = k.id AND z.zakres = CAST(:scope AS text)))
+            WITH candidates AS (
+                SELECT s.* FROM regulation_sentence s
+                WHERE (CAST(:clientId AS integer) IS NULL OR s.client_id = CAST(:clientId AS integer))
+                  AND (CAST(:scope AS text) IS NULL
+                       OR s.client_id IN (SELECT z.klient_id FROM zakresy z WHERE z.zakres = CAST(:scope AS text)))
+            ),
+            by_vector AS (
+                SELECT id, row_number() OVER (ORDER BY embedding <=> CAST(:embedding AS vector), id) AS rank
+                FROM candidates
+                WHERE CAST(:embedding AS text) IS NOT NULL
+                  AND 1 - (embedding <=> CAST(:embedding AS vector)) >= :minSimilarity
+                ORDER BY embedding <=> CAST(:embedding AS vector), id
+                LIMIT 40
+            ),
+            by_keyword AS (
+                SELECT id, row_number() OVER (
+                           ORDER BY ts_rank_cd(to_tsvector('simple', content), to_tsquery('simple', :keywords)) DESC, id) AS rank
+                FROM candidates
+                WHERE :keywords <> '' AND to_tsvector('simple', content) @@ to_tsquery('simple', :keywords)
+                ORDER BY rank
+                LIMIT 40
             )
-            SELECT f.id AS "clientId", f.nazwa AS "clientName", f.start_at AS "position", f.fragment AS "text"
-            FROM fragments f
-            WHERE to_tsvector('simple', f.nazwa || ' ' || f.fragment) @@ to_tsquery('simple', :query)
-            ORDER BY ts_rank_cd(to_tsvector('simple', f.nazwa || ' ' || f.fragment), to_tsquery('simple', :query)) DESC,
-                     f.id, f.start_at
-            LIMIT 6
+            SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
+                   s.char_offset AS "position", s.content AS "text",
+                   COALESCE(1.0 / (60 + v.rank), 0) + COALESCE(1.0 / (60 + w.rank), 0) AS "score"
+            FROM regulation_sentence s
+            JOIN klienci k ON k.id = s.client_id
+            LEFT JOIN by_vector v ON v.id = s.id
+            LEFT JOIN by_keyword w ON w.id = s.id
+            WHERE v.id IS NOT NULL OR w.id IS NOT NULL
+            ORDER BY "score" DESC, s.client_id, s.char_offset
+            LIMIT 40
             """)
-    List<RegulationFragment> searchRegulations(String query, String scope);
+    List<RegulationFragment> search(String embedding, String keywords, double minSimilarity, Integer clientId,
+                                    String scope);
+
+    @Query(nativeQuery = true, value = """
+            SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
+                   s.char_offset AS "position", s.content AS "text"
+            FROM regulation_sentence s JOIN klienci k ON k.id = s.client_id
+            WHERE s.id IN (:ids)
+            ORDER BY s.char_offset
+            """)
+    List<RegulationFragment> findFragments(Collection<Integer> ids);
+
+    @Query(nativeQuery = true, value = "SELECT DISTINCT content FROM regulation_sentence WHERE embedding IS NULL")
+    List<String> findContentsWithoutEmbedding();
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE regulation_sentence SET embedding = CAST(:embedding AS vector)
+            WHERE content = :content AND embedding IS NULL""")
+    void setEmbedding(String content, String embedding);
 
     interface RegulationFragment {
         Integer getClientId();
 
         String getClientName();
+
+        String getParagraph();
+
+        Integer getPoint();
 
         Integer getPosition();
 

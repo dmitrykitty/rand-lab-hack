@@ -2,7 +2,6 @@ package pl.eppka.crm.rag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,11 +12,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import pl.eppka.crm.account.Account;
 import pl.eppka.crm.account.AuthService;
+import pl.eppka.crm.client.ClientRepository;
 import pl.eppka.crm.common.BadRequestException;
 import pl.eppka.crm.common.CrmException;
 import pl.eppka.crm.common.ForbiddenException;
 import pl.eppka.crm.common.UnauthorizedException;
-import pl.eppka.crm.rag.RegulationSentenceRepository.RegulationFragment;
 
 /** Regulation search page (/rag) for logged-in portal users. */
 @Controller
@@ -28,15 +27,18 @@ public class RagController {
 
     private final AuthService authService;
     private final RagService ragService;
+    private final ClientRepository clients;
 
     @GetMapping("/rag")
-    public String page(HttpServletRequest request) {
-        currentUser(request);
+    public String page(HttpServletRequest request, Model model) {
+        Account user = currentUser(request);
+        model.addAttribute("clients", clients.findVisibleWithRegulations(user.getScope()));
         return "rag";
     }
 
     @PostMapping("/rag")
     public String ask(@RequestParam(name = "pytanie", defaultValue = "") String question,
+                      @RequestParam(name = "klientId", required = false) Integer clientId,
                       @RequestHeader(name = "Sec-Fetch-Site", defaultValue = "same-origin") String fetchSite,
                       HttpServletRequest request, HttpServletResponse response, Model model) {
         Account user = currentUser(request);
@@ -44,17 +46,17 @@ public class RagController {
             throw new ForbiddenException("Niedozwolone źródło żądania.");
         }
         String text = question.strip();
+        model.addAttribute("question", text);
+        model.addAttribute("clientId", clientId);
+        model.addAttribute("clients", clients.findVisibleWithRegulations(user.getScope()));
         if (text.isEmpty() || text.length() > 500 || text.contains("\0")) {
             throw new BadRequestException("Wpisz pytanie o długości do 500 znaków.");
         }
-        List<RegulationFragment> fragments = ragService.search(text, user);
-        model.addAttribute("question", text);
-        model.addAttribute("fragments", fragments);
-        try {
-            model.addAttribute("answer", ragService.answer(text, fragments));
-        } catch (CrmException e) {  // model unavailable: still show the fragments that were found
-            response.setStatus(e.getStatus().value());
-            model.addAttribute("error", e.getMessage());
+        RagAnswer result = ragService.ask(text, clientId, user);
+        model.addAttribute("result", result);
+        if (result.error() != null) {  // model unavailable: the found sources are still shown
+            response.setStatus(503);
+            model.addAttribute("error", result.error());
         }
         return "rag";
     }

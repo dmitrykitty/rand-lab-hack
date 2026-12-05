@@ -69,6 +69,6 @@ class CryptoCompatibilityTest {
 
     private static FrameCipher cipher(Path dir) throws Exception {
         Path key = Files.writeString(dir.resolve("klucz.bin"), TEST_KEY);
-        return new FrameCipher(new CrmProperties(key, null), new ObjectMapper());
+        return new FrameCipher(new CrmProperties(key), new ObjectMapper());
     }
 }

@@ -7,8 +7,12 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control no-cache always;
 
+    # Docker DNS; resolve the backend on every request, so a restarted backend container (new IP) is found
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
     location ~ ^/(api|rag)$ {
-        proxy_pass ${BACKEND_URL};
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend;
         proxy_set_header Host $http_host;
         proxy_read_timeout 180s;
         proxy_send_timeout 180s;

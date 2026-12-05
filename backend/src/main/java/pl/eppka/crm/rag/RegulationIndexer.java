@@ -16,6 +16,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,6 +36,8 @@ import pl.eppka.crm.rag.RegulationParser.ParsedSentence;
 public class RegulationIndexer {
 
     private static final int EMBEDDING_BATCH = 32;
+    /** Part of the stored hash: changing how regulations are split re-indexes everything. */
+    private static final String INDEX_VERSION = "2";
 
     private final ClientRepository clients;
     private final RegulationSentenceRepository sentences;
@@ -43,11 +46,40 @@ public class RegulationIndexer {
     private final RegulationParser parser;
     private final EmbeddingModel embeddingModel;
     private final TransactionTemplate transaction;
+    private volatile boolean initialIndexDone;
 
     @Async
     @EventListener(ApplicationReadyEvent.class)
     public void indexChangedRegulations() {
-        index(clients.findAll());
+        try {
+            index(clients.findAll());
+            fillMissingEmbeddings();
+        } finally {
+            initialIndexDone = true;
+        }
+    }
+
+    /** False until the startup indexing finished; reported by the "regulationIndex" health indicator. */
+    public boolean isInitialIndexDone() {
+        return initialIndexDone;
+    }
+
+    /**
+     * Sentences indexed while the embedding model was unavailable have no vector yet (facts and keyword search work
+     * without it). Retried every 5 minutes until the model answers.
+     */
+    @Scheduled(initialDelay = 300_000, fixedDelay = 300_000)
+    public void fillMissingEmbeddings() {
+        List<String> missing = sentences.findContentsWithoutEmbedding();
+        if (missing.isEmpty()) {
+            return;
+        }
+        Map<String, float[]> computed = computeEmbeddings(missing);
+        computed.forEach((content, vector) -> transaction.executeWithoutResult(status ->
+                sentences.setEmbedding(content, toVector(vector))));
+        if (!computed.isEmpty()) {
+            log.info("Filled in embeddings of {} distinct sentences", computed.size());
+        }
     }
 
     @Async
@@ -69,8 +101,9 @@ public class RegulationIndexer {
                     .map(ParsedSentence::content).distinct().toList());
             changed.forEach(client -> transaction.executeWithoutResult(status ->
                     replaceIndex(client, parsed.get(client), embeddings)));
-            log.info("Indexed regulations of {} clients ({} distinct sentences) in {} ms",
-                    changed.size(), embeddings.size(), System.currentTimeMillis() - start);
+            log.info("Indexed regulations of {} clients ({} distinct sentences, {} with embeddings) in {} ms",
+                    changed.size(), parsed.values().stream().flatMap(List::stream).map(ParsedSentence::content)
+                            .distinct().count(), embeddings.size(), System.currentTimeMillis() - start);
         } catch (RuntimeException e) {
             log.warn("Regulation indexing failed, search will use the previous index: {}", e.toString());
         }
@@ -106,21 +139,42 @@ public class RegulationIndexer {
     /** Embeddings for the given texts: reused from the index when already known, otherwise computed by Ollama. */
     private Map<String, float[]> embed(List<String> texts) {
         Map<String, float[]> result = new HashMap<>();
-        sentences.findOnePerContent(texts).forEach(known -> result.putIfAbsent(known.getContent(), known.getEmbedding()));
-        List<String> missing = texts.stream().filter(text -> !result.containsKey(text)).toList();
-        for (int from = 0; from < missing.size(); from += EMBEDDING_BATCH) {
-            List<String> batch = missing.subList(from, Math.min(from + EMBEDDING_BATCH, missing.size()));
-            List<float[]> vectors = embeddingModel.embed(batch);
-            for (int i = 0; i < batch.size(); i++) {
-                result.put(batch.get(i), vectors.get(i));
+        sentences.findOnePerContent(texts).stream().filter(known -> known.getEmbedding() != null)
+                .forEach(known -> result.putIfAbsent(known.getContent(), known.getEmbedding()));
+        result.putAll(computeEmbeddings(texts.stream().filter(text -> !result.containsKey(text)).toList()));
+        return result;
+    }
+
+    /** Asks the model in batches; returns what it managed to compute (nothing when the model is unavailable). */
+    private Map<String, float[]> computeEmbeddings(List<String> texts) {
+        Map<String, float[]> result = new HashMap<>();
+        try {
+            for (int from = 0; from < texts.size(); from += EMBEDDING_BATCH) {
+                List<String> batch = texts.subList(from, Math.min(from + EMBEDDING_BATCH, texts.size()));
+                List<float[]> vectors = embeddingModel.embed(batch);
+                for (int i = 0; i < batch.size(); i++) {
+                    result.put(batch.get(i), vectors.get(i));
+                }
             }
+        } catch (RuntimeException e) {
+            log.warn("Embedding model unavailable, {} sentences stay without vectors for now: {}",
+                    texts.size() - result.size(), e.toString());
         }
         return result;
     }
 
+    static String toVector(float[] embedding) {
+        StringBuilder text = new StringBuilder("[");
+        for (int i = 0; i < embedding.length; i++) {
+            text.append(i == 0 ? "" : ",").append(embedding[i]);
+        }
+        return text.append(']').toString();
+    }
+
     private static String sha256(String text) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Objects.requireNonNullElse(text, "").getBytes());
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest((INDEX_VERSION + "\n" + Objects.requireNonNullElse(text, "")).getBytes());
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

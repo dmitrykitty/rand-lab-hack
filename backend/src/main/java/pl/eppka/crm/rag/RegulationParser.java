@@ -23,7 +23,8 @@ public class RegulationParser {
     private static final Pattern LINE = Pattern.compile("[^\\n]+");
     private static final Pattern PARAGRAPH = Pattern.compile("§\\s*\\d+\\..*");
     private static final Pattern POINT = Pattern.compile("(\\d+)\\.\\s+");
-    private static final Pattern SENTENCE = Pattern.compile("\\S.*?(?:[.;](?=\\s|$)|$)");
+    /** A sentence ends with "." or ";" followed by a capital letter: "Hydronet s.c. usługę" is not split. */
+    private static final Pattern SENTENCE = Pattern.compile("\\S.*?(?:[.;](?=\\s+\\p{Lu}|\\s*$)|$)");
 
     public record ParsedSentence(String paragraph, int point, int charOffset, String content) {
     }

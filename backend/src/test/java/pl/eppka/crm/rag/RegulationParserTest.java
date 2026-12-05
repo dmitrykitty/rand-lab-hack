@@ -38,6 +38,15 @@ class RegulationParserTest {
     }
 
     @Test
+    void doesNotSplitAfterAbbreviationsOfLegalForms() {
+        List<ParsedSentence> sentences = parser.parse(
+                "§ 2. Przedmiot umowy\n1. Wykonawca świadczy na rzecz Hydronet s.c. usługę „wdrożenie” zgodnie z regulaminem. Dalej.");
+
+        assertThat(sentences).extracting(ParsedSentence::content).containsExactly(
+                "Wykonawca świadczy na rzecz Hydronet s.c. usługę „wdrożenie” zgodnie z regulaminem.", "Dalej.");
+    }
+
+    @Test
     void contractParametersAreFoundInEverySentence() {
         List<Integer> complaintDeadlines = parser.parse(REGULATION).stream()
                 .map(s -> ContractParameter.COMPLAINT_DEADLINE_DAYS.getPattern().matcher(s.content()))
