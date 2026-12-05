@@ -1,0 +1,22 @@
+/* Uklad i kolory panelu na bazie Bootstrapa 3.4.1 */
+body { background: #f2f4f3; color: #1d2a24; font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 15px; }
+a { color: #00693a; } a:hover { color: #004a29; }
+h1 { font-size: 26px; margin: 0 0 18px; } h2 { font-size: 19px; margin: 28px 0 12px; }
+.navbar-default { background: #fff; border: 0; border-bottom: 4px solid #00854a; margin-bottom: 24px; }
+.navbar-default .navbar-brand { color: #1d2a24; font-weight: 600; height: 60px; line-height: 30px; }
+.navbar-toggle { margin-top: 13px; }
+.znak { display: inline-block; width: 32px; height: 32px; line-height: 32px; margin-right: 6px; text-align: center; font-size: 14px; color: #fff; background: #00854a; border-radius: 50% 50% 50% 6px; }
+.menu { padding: 0; }
+.list-group-item { border-radius: 0 !important; border-left: 4px solid transparent; color: #1d2a24; }
+.list-group-item.active, .list-group-item.active:hover, .list-group-item.active:focus { background: #e6f3ec; color: #1d2a24; border-color: #ddd; border-left-color: #00854a; font-weight: 600; }
+.btn-primary { background: #00763f; border-color: #00763f; } .btn-primary:hover, .btn-primary:focus, .btn-primary:active { background: #005c31 !important; border-color: #005c31 !important; }
+.table-responsive { background: #fff; border: 1px solid #dde3e0; } .table { margin: 0; } .table > thead > tr > th { background: #e9eeeb; border-bottom-width: 1px; white-space: nowrap; }
+.label-success { background: #1e7b45; } .label-warning { background: #8a5a00; } .label-danger { background: #b3261e; } .label-default { background: #5b6962; }
+.kafelek { display: block; background: #fff; border-top: 4px solid #00854a; padding: 14px 16px; margin-bottom: 16px; color: #46564e; }
+a.kafelek:hover { background: #e6f3ec; text-decoration: none; color: #1d2a24; }
+.kafelek strong { display: block; font-size: 26px; line-height: 1.2; color: #1d2a24; } .kafelek.maly strong { font-size: 17px; }
+.pasek { margin: 12px 0 16px; } .formularz { max-width: 680px; } form.usun { display: inline; }
+footer { padding: 28px 16px; font-size: 13px; } .text-muted { color: #55645c; }
+a:focus, .btn:focus, .form-control:focus { outline: 3px solid #f0a500; outline-offset: 1px; }
+.wyloguj { margin: 12px 0 0; } .wyloguj span { margin-right: 8px; }
+.tekst-dlugi { white-space: pre-wrap; max-height: 24em; overflow-y: auto; background: #fafbfa; border: 1px solid #dde3e0; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }

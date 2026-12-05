@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal Klienta</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/lib/bootstrap.min.css">
+    <link rel="stylesheet" href="/portal.css">
+</head>
+<body>
+<nav class="navbar navbar-default navbar-static-top">
+    <div class="container-fluid">
+        <div class="navbar-header">
+            <button type="button" id="przelacznik" class="navbar-toggle collapsed hidden" data-toggle="collapse" data-target="#menu" aria-expanded="false" aria-controls="menu">
+                <span class="sr-only">Pokaż menu</span><span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span>
+            </button>
+            <a class="navbar-brand" href="#/"><span class="znak" aria-hidden="true">PK</span> Portal Klienta</a>
+        </div>
+        <div id="konto" class="navbar-form navbar-right wyloguj hidden">
+            <span>Zalogowano: <strong id="kto"></strong></span> <button type="button" id="wyloguj" class="btn btn-default btn-sm">Wyloguj</button>
+        </div>
+    </div>
+</nav>
+<div class="container-fluid"><div class="row">
+    <div id="bok" class="col-sm-3 col-lg-2 hidden"><div id="menu" class="collapse navbar-collapse menu"><div class="list-group" id="pozycje"></div></div></div>
+    <main id="glowna"><h1 id="tytul"></h1><div id="komunikat"></div><div id="tresc"></div></main>
+</div></div>
+<footer class="text-center text-muted">Portal Klienta</footer>
+<noscript><div class="container alert alert-warning">Portal wymaga włączonego JavaScriptu.</div></noscript>
+<script src="/lib/jquery.min.js"></script>
+<script src="/lib/bootstrap.min.js"></script>
+<script src="/portal.js"></script>
+</body>
+</html>

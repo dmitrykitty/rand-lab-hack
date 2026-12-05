@@ -1,0 +1,20 @@
+# Pelna baza do odzysku na osobnym serwerze Firebird 3.0. Uruchomienie: docker compose up -d
+# Polaczenie: 127.0.0.1:3050 (zmienna BAZA_PORT), baza /var/lib/firebird/data/crm.fdb, SYSDBA / stara-baza, UTF8.
+# Pierwszy start odtwarza baze z crm.fbk. Od nowa: docker compose down -v, potem docker compose up -d
+name: stara-baza
+services:
+  firebird:
+    image: firebirdsql/firebird:3.0.12
+    platform: linux/amd64 # Firebird 3 ma tylko obraz amd64; na ARM leci przez emulacje (Rosetta/QEMU)
+    environment:
+      FIREBIRD_ROOT_PASSWORD: stara-baza
+      FIREBIRD_DATABASE: crm.fdb
+      FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8
+    ports: ["127.0.0.1:${BAZA_PORT:-3050}:3050"]
+    volumes:
+      - firebird:/var/lib/firebird/data
+      - ./crm.fbk:/docker-entrypoint-initdb.d/crm.fbk:ro
+      - ./10-odtworz.sh:/docker-entrypoint-initdb.d/10-odtworz.sh:ro
+    mem_limit: 512m
+volumes:
+  firebird:

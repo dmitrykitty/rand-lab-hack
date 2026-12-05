@@ -1,0 +1,56 @@
+name: eppka
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-crm}
+      POSTGRES_DB: crm
+    volumes:
+      - dane:/var/lib/postgresql/data
+      - ./materialy/schemat.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/20-backend.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U crm -d crm -h 127.0.0.1]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: crm
+      PGUSER: crm
+      PGPASSWORD: ${POSTGRES_PASSWORD:-crm}
+      CRM_SESSION_KEY: ${CRM_SESSION_KEY:?Ustaw CRM_SESSION_KEY w .env}
+      CRM_SECURE_COOKIE: ${CRM_SECURE_COOKIE:-0}
+      CRM_USB_KEY: /usb/klucz.bin
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    volumes:
+      - ./materialy/klucz-usb:/usb:ro
+  front:
+    image: nginx:1.29-alpine
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:9000
+    ports:
+      - "127.0.0.1:${CRM_PORT:-8081}:8080"
+    volumes:
+      - ./materialy/front/www:/usr/share/nginx/html:ro
+      - ./backend/front.conf.template:/etc/nginx/templates/default.conf.template:ro
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [rag]
+    volumes:
+      - modele:/root/.ollama
+volumes:
+  dane:
+  modele:

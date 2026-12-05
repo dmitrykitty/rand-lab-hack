@@ -1,0 +1,49 @@
+# Stary system. Uruchomienie: docker compose up -d   Adres: http://127.0.0.1:8080
+name: stary-system
+services:
+  core:
+    build: ./core
+    platform: linux/amd64 # wine musi byc x86-64, zeby uruchomic legacycore.exe
+    networks: [wewnetrzna]
+    volumes: ["pliki:/pliki"]
+    init: true
+    mem_limit: 1g
+  firebird:
+    image: firebirdsql/firebird:3.0.12
+    platform: linux/amd64 # Firebird 3 ma tylko obraz amd64; na ARM leci przez emulacje (Rosetta/QEMU)
+    networks: [wewnetrzna]
+    environment:
+      FIREBIRD_ROOT_PASSWORD: stary-sysdba
+      FIREBIRD_USER: crm
+      FIREBIRD_PASSWORD: stary-crm
+      FIREBIRD_DATABASE: crm.fdb
+      FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8
+    volumes: ["firebird:/var/lib/firebird/data", "./dane:/docker-entrypoint-initdb.d:ro"]
+    mem_limit: 512m
+  api:
+    build: ./api
+    depends_on: [core, firebird]
+    networks: [wewnetrzna]
+    volumes: ["../klucz-usb:/usb:ro"]
+    environment:
+      CRM_FIREBIRD: "DataSource=firebird;Database=/var/lib/firebird/data/crm.fdb;User=crm;Password=stary-crm;Charset=UTF8;Dialect=3;Pooling=true"
+      CRM_CORE: http://core:9000
+    mem_limit: 512m
+  front:
+    image: nginx:1.29-alpine
+    depends_on:
+      api: { condition: service_started, restart: true }
+    networks: [wewnetrzna, zewnetrzna]
+    ports: ["127.0.0.1:${STARY_PORT:-8080}:8080"]
+    environment:
+      BACKEND_URL: http://api:8080
+    volumes:
+      - ../front/www:/usr/share/nginx/html:ro
+      - ../front/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    mem_limit: 128m
+networks:
+  wewnetrzna: { internal: true }
+  zewnetrzna: {}
+volumes:
+  firebird:
+  pliki:
