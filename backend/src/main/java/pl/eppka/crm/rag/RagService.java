@@ -63,11 +63,11 @@ public class RagService {
             "\\b(?:(?:poniedział|wtork|wtore|środ|czwart|piąt|sobot|niedziel|weekend)\\p{L}*\\b"
                     + "|(?:pon|pn|wt|śr|czw|pt|sob|nd|ndz)\\.)", CASE_INSENSITIVE_UNICODE);
     private static final String CAPABILITIES = """
-            Pomagam analizować regulaminy współpracy z klientami. Mogę sprawdzić m.in. termin reklamacji,
-            czas reakcji na zgłoszenie, okres wypowiedzenia, płatności i rabaty. Przy odpowiedzi pokazuję,
+            Pomagam analizować regulaminy współpracy z klientami. Mogę sprawdzić m.in. termin reklamacji, \
+            czas reakcji na zgłoszenie, okres wypowiedzenia, płatności i rabaty. Przy odpowiedzi pokazuję, \
             z których punktów regulaminu korzystam, i wskazuję sprzeczne zapisy.
 
-            Wybierz klienta lub podaj jego nazwę w pytaniu. W zakładce „Parametry umowy” znajdziesz podsumowanie.
+            Wybierz klienta lub podaj jego nazwę w pytaniu. W zakładce „Parametry umowy” znajdziesz podsumowanie. \
             Spróbuj zapytać: „W jakim terminie składa się reklamację?”""";
     private static final String SYSTEM_PROMPT = """
             Jesteś asystentem, który odpowiada na pytania o regulaminy współpracy z klientami.

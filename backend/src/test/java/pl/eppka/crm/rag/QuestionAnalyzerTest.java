@@ -20,6 +20,8 @@ class QuestionAnalyzerTest {
             Kiedy trzeba zapłacić fakturę?                     | PAYMENT_TERM_DAYS
             Jaki rabat przysługuje?                            | DISCOUNT_PERCENT
             Do jakiej kwoty Wykonawca ponosi odpowiedzialność? | LIABILITY_CAP_MONTHS
+            Do jakiej kwoty Wykonawca odpowiada wobec klienta? | LIABILITY_CAP_MONTHS
+            Ile procent zniżki za płatność z góry?             | DISCOUNT_PERCENT
             Kiedy wchodzą w życie zmiany regulaminu?           | CHANGE_NOTICE_DAYS
             """)
     void recognisesTheContractParameterOfAQuestion(String question, ContractParameter expected) {

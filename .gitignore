@@ -22,6 +22,7 @@ build/
 # Lokalne wyniki migracji CRM
 /zrzut.json
 /odzyskane/
+/wynik/
 
 # IDE / OS
 .idea/

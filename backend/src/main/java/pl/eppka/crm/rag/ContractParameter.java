@@ -22,12 +22,13 @@ public enum ContractParameter {
             "z zachowaniem (\\d+)-miesięcznego okresu wypowiedzenia", "wypowiedz|rozwiąz|zerwa"),
     RESPONSE_TIME_HOURS("Czas reakcji na zgłoszenie", "godz. roboczych",
             "Czas reakcji na zgłoszenie wynosi do (\\d+) godzin", "reakcj|reaguj|awari|usterk"),
-    PAYMENT_TERM_DAYS("Termin płatności faktury", "dni",
-            "w terminie (\\d+) dni od doręczenia", "płatnoś|zapłat|faktur|płaci"),
+    // before PAYMENT_TERM_DAYS: "Ile procent zniżki za płatność z góry?" asks about the discount
     DISCOUNT_PERCENT("Rabat za opłacenie z góry", "%",
             "Rabat w wysokości (\\d+)%", "rabat|zniżk|upust"),
+    PAYMENT_TERM_DAYS("Termin płatności faktury", "dni",
+            "w terminie (\\d+) dni od doręczenia", "płatnoś|zapłat|faktur|płaci"),
     LIABILITY_CAP_MONTHS("Limit odpowiedzialności Wykonawcy", "mies. wynagrodzenia",
-            "za ostatnie (\\d+) miesi", "odpowiedzialnoś|odszkodow");
+            "za ostatnie (\\d+) miesi", "odpowiedzialnoś|odpowiada|odszkodow");
 
     private final String label;
     private final String unit;

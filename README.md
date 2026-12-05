@@ -133,6 +133,24 @@ python -m tests.assistant.check_stream --project eppka-assistant-test --url http
 tests/contract/run.sh --summary
 ```
 
+Pomiar jakości asystenta (etap E): pytania ze znaną poprawną odpowiedzią — wygenerowane z faktów (103 klientów × parametry × 3 sformułowania) i 15 trudnych pytań napisanych ręcznie. Skrypt sam tworzy i usuwa konta testowe, więc można go uruchomić na działającym portalu; wynik trafia do [`docs/jakosc-rag.md`](docs/jakosc-rag.md) (ostatnio: 2486 z 2487).
+
+```sh
+python -m tests.assistant.evaluate --project eppka --url http://127.0.0.1:8081 --markdown docs/jakosc-rag.md
+```
+
+### Konto do pokazu
+
+Skrypt tworzy konto z losowym hasłem (wypisuje je raz, w bazie zapisuje tylko skrót PBKDF2). Istniejącego konta nie nadpisuje bez `--reset`. Wystarczy Python 3 i Docker.
+
+```sh
+python3 scripts/demo_account.py --login pokaz
+```
+
+```sh
+python3 scripts/demo_account.py --login pokaz --delete
+```
+
 ### Windows + GPU
 
 Zaktualizuj sterownik NVIDIA i WSL (`wsl --update`). W Docker Desktop włącz silnik WSL 2 oraz tryb kontenerów linuksowych. Skopiuj do repozytorium `odzyskane/import.sql` z pełnego importu. Plik jest poza repozytorium Git. W PowerShellu uruchom w katalogu repozytorium:

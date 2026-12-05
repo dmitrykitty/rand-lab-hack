@@ -125,7 +125,8 @@ class AssistantControllerTest {
 
         RagContext context = service.prepareAssistant("CO  UMIESZ?!", null, null, user);
         assertThat(context.sources()).isEmpty();
-        assertThat(service.streamAnswer(context).blockFirst()).startsWith("Pomagam analizować regulaminy");
+        assertThat(service.streamAnswer(context).blockFirst()).startsWith("Pomagam analizować regulaminy")
+                .doesNotContainPattern("[^\\n]\\n[^\\n]");  // only paragraph breaks, no hard-wrapped lines
         verifyNoInteractions(clients, sentences, facts, embeddings);
 
         assertThatThrownBy(() -> service.prepareAssistant("Co umiesz?", 1, null, user))
