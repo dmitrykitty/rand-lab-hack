@@ -77,8 +77,16 @@
             </section>
             <aside class="surface regulation-pane" aria-labelledby="regulation-title">
                 <div class="regulation-header">
-                    <h2 id="regulation-title">Regulamin</h2>
-                    <p id="regulation-client" class="document-client" hidden></p>
+                    <div>
+                        <h2 id="regulation-title">Regulamin</h2>
+                        <p id="regulation-client" class="document-client" hidden></p>
+                    </div>
+                    <div id="mark-nav" class="mark-nav" role="group" aria-label="Zaznaczone miejsca w regulaminie" hidden>
+                        <span id="mark-label" class="mark-label"></span>
+                        <button id="mark-prev" type="button" aria-label="Poprzednie miejsce">‹</button>
+                        <span id="mark-count" aria-live="polite"></span>
+                        <button id="mark-next" type="button" aria-label="Następne miejsce">›</button>
+                    </div>
                 </div>
                 <div class="document-viewer">
                     <p id="regulation-status" class="field-status" role="status">Wybierz klienta lub otwórz cytat z odpowiedzi.</p>

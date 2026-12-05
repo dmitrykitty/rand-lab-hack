@@ -119,6 +119,20 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .turn-answer:empty { display: none; }
 .turn-alert { padding: 7px 10px; margin: 10px 0 0; border-radius: 5px; background: var(--warning-bg); color: var(--amber); }
 .citation { font-weight: 700; text-decoration: underline; }
+.turn-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.turn-sources-label { color: var(--muted); font-size: 13px; }
+.source-chip {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    color: var(--link);
+    font-size: 13px;
+}
+.source-chip:hover { border-color: var(--green); background: var(--tint); }
+.source-chip .source-number { margin-right: 0; font-weight: 700; }
 
 #facts-panel { min-height: 0; overflow-y: auto; padding: 12px 16px 18px; }
 .facts-scroll { overflow-x: auto; margin: 9px 0 0; }
@@ -127,6 +141,12 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .facts-table ul { margin: 0; padding: 0; list-style: none; }
 .facts-table li + li { margin-top: 3px; }
 .fact-reference { color: var(--muted); }
+.facts-summary { margin: 4px 0 0; color: var(--ink); }
+.fact-values li + li { margin-top: 4px; }
+.fact-place { font-size: 13px; }
+.fact-places { display: inline; }
+.fact-places summary { display: inline; color: var(--muted); font-size: 13px; cursor: pointer; }
+.fact-places[open] summary { margin-right: 6px; }
 .document-link { border: 0; background: transparent; color: var(--link); padding: 0; text-align: left; overflow-wrap: anywhere; }
 .document-link:hover, .document-link:focus-visible { text-decoration: underline; }
 .fact-status {
@@ -142,7 +162,15 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .fact-status.unavailable { background: var(--canvas); color: var(--muted); }
 
 .regulation-pane { display: flex; flex-direction: column; min-height: 0; }
-.regulation-header { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.regulation-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+}
+.regulation-header > div:first-child { min-width: 0; }
 .regulation-header h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .document-client { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .document-viewer { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 12px; background: var(--canvas); }
@@ -161,11 +189,27 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 .document-highlight {
     padding: 0;
-    border-bottom: 2px solid var(--amber);
+    border-bottom: 2px solid #e2c56c;
     background: var(--warning-bg);
     color: var(--ink);
     scroll-margin: 32px;
 }
+.document-highlight.current { border-bottom-color: var(--amber); background: #ffe08a; box-shadow: 0 0 0 2px #ffe08a; }
+.mark-nav { display: flex; flex-shrink: 0; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.mark-label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark-nav button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--link);
+    font-size: 17px;
+    line-height: 1;
+}
+.mark-nav button:hover { border-color: var(--green); background: var(--tint); }
+#mark-count { min-width: 46px; color: var(--ink); font-weight: 600; text-align: center; }
 .document-selection, .document-text::selection, .document-text ::selection {
     background: var(--tint);
     color: var(--ink);
@@ -231,6 +275,7 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 
 @media (max-width: 680px) {
+    .mark-label { display: none; }
     .shell { width: calc(100% - 24px); }
     .topbar-content .navbar-brand { font-size: 15px; }
     .portal-link { font-size: 13px; }

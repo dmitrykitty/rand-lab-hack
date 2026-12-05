@@ -24,6 +24,9 @@ const selectionForm = byId("selection-form");
 const selectionQuestion = byId("selection-question");
 const selectionSend = byId("selection-send");
 const selectionStatus = byId("selection-status");
+const markNav = byId("mark-nav");
+const markLabel = byId("mark-label");
+const markCount = byId("mark-count");
 const maxSelectionLength = 4000;
 const session = new AbortController();
 const parameterLabels = {
@@ -45,6 +48,8 @@ let selectedExcerpt;
 let selectingWithMouse = false;
 let activeSourceTurn;
 let nextTurn = 1;
+let marks = [];
+let currentMark = -1;
 
 function element(tag, text = "", className) {
     const node = document.createElement(tag);
@@ -102,6 +107,58 @@ async function loadClients() {
     }
 }
 
+/** Places of all values of one contract parameter, to mark them together in the regulation. */
+function referencesOf(fact) {
+    return fact.wartosci.map(value => ({ position: value.position, text: value.text }));
+}
+
+/** "§ 1. Definicje" + 2 -> "§ 1 pkt 2" (the full name is in the tooltip). */
+function shortPlace(paragraph, point) {
+    const number = /^§\s*\d+/.exec(paragraph ?? "")?.[0] ?? paragraph;
+    return point == null ? number : number + " pkt " + point;
+}
+
+function distinctValues(fact) {
+    return new Set(fact.wartosci.map(value => value.value)).size;
+}
+
+function placeButton(fact, clientId, value, index) {
+    const button = element("button", shortPlace(value.paragraph, value.point), "document-link fact-place");
+    button.type = "button";
+    button.title = value.paragraph + ", pkt " + value.point;
+    button.addEventListener("click", () => openRegulation(clientId, referencesOf(fact), index, fact.etykieta));
+    return button;
+}
+
+/** Values grouped by value: "24 dni · § 1 pkt 2"; a consistent value lists its places only on demand. */
+function factValues(fact, clientId) {
+    const groups = new Map();
+    fact.wartosci.forEach((value, index) => {
+        if (!groups.has(value.value)) {
+            groups.set(value.value, []);
+        }
+        groups.get(value.value).push({ value, index });
+    });
+    const list = element("ul", "", "fact-values");
+    for (const [number, places] of groups) {
+        const item = element("li");
+        item.append(element("strong", number + " " + fact.jednostka));
+        const where = element("span", "", "fact-reference");
+        places.forEach(({ value, index }, i) => {
+            where.append(i ? ", " : "", placeButton(fact, clientId, value, index));
+        });
+        if (!fact.sprzeczne && places.length > 1) {
+            const details = element("details", "", "fact-places");
+            details.append(element("summary", "w " + places.length + " miejscach"), where);
+            item.append(" ", details);
+        } else {
+            item.append(" · ", where);
+        }
+        list.append(item);
+    }
+    return list;
+}
+
 function factTable(facts, clientId) {
     const wrapper = element("div", "", "facts-scroll");
     const table = element("table", "", "table facts-table");
@@ -117,36 +174,26 @@ function factTable(facts, clientId) {
         const label = element("th", fact.etykieta);
         label.scope = "row";
         row.append(label);
-
         const values = row.insertCell();
-        const locations = element("ul");
-        for (const value of fact.wartosci) {
-            const item = element("li");
-            const link = element("button", "", "document-link");
-            link.type = "button";
-            link.append(element("strong", value.value + " " + fact.jednostka),
-                element("span", " · " + value.paragraph + ", pkt " + value.point, "fact-reference"));
-            link.addEventListener("click", () => openRegulation(clientId, {
-                position: value.position, text: value.text
-            }));
-            item.append(link);
-            locations.append(item);
-        }
-
         const status = row.insertCell();
         if (!fact.wartosci.length) {
             values.textContent = "—";
             status.append(element("span", "brak danych", "fact-status unavailable"));
-        } else {
-            values.append(locations);
-            const distinctValues = new Set(fact.wartosci.map(value => value.value)).size;
-            status.append(fact.sprzeczne
-                ? element("span", "niespójny (" + distinctValues + " wartości)", "fact-status warning")
-                : element("span", "spójny", "fact-status"));
+            continue;
         }
+        values.append(factValues(fact, clientId));
+        status.append(fact.sprzeczne
+            ? element("span", "niespójny (" + distinctValues(fact) + " wartości)", "fact-status warning")
+            : element("span", "spójny", "fact-status"));
     }
     wrapper.append(table);
     return wrapper;
+}
+
+/** Contradictory parameters first (most values first), then consistent ones, then those without data. */
+function byConsistency(a, b) {
+    const rank = fact => fact.sprzeczne ? 0 : fact.wartosci.length ? 1 : 2;
+    return rank(a) - rank(b) || (rank(a) === 0 ? distinctValues(b) - distinctValues(a) : 0);
 }
 
 async function loadFacts() {
@@ -165,7 +212,11 @@ async function loadFacts() {
         const response = await api("fakty?" + query, { signal: controller.signal });
         const facts = await response.json();
         controller.signal.throwIfAborted();
-        contractFacts.append(factTable(facts, clientId));
+        const inconsistent = facts.filter(fact => fact.sprzeczne).length;
+        const summary = element("p", "", "facts-summary");
+        summary.append(element("strong", inconsistent + " z " + facts.length),
+            " parametrów umowy ma w tym regulaminie sprzeczne wartości. Kliknij miejsce, aby zobaczyć je w treści.");
+        contractFacts.append(summary, factTable([...facts].sort(byConsistency), clientId));
         factsStatus.textContent = "";
     } catch (error) {
         if (!controller.signal.aborted) {
@@ -264,46 +315,93 @@ function clearRegulation(message = "Wybierz klienta lub otwórz cytat z odpowied
     regulationText.hidden = true;
     regulationText.replaceChildren();
     regulationStatus.textContent = message;
+    marks = [];
+    currentMark = -1;
+    updateMarkNav();
 }
 
-function renderRegulation(regulation, reference, focusReference = true) {
+function updateMarkNav() {
+    markNav.hidden = marks.length < 2 || currentMark < 0;
+    markCount.textContent = markNav.hidden ? "" : (currentMark + 1) + " / " + marks.length;
+}
+
+function showMark(index) {
+    marks[currentMark]?.classList.remove("current");
+    currentMark = (index + marks.length) % marks.length;
+    const mark = marks[currentMark];
+    mark.classList.add("current");
+    mark.focus({ preventScroll: true });
+    mark.scrollIntoView({ block: "center" });
+    updateMarkNav();
+}
+
+/**
+ * Shows the regulation with the given places marked (e.g. every place of one contract parameter, or all sources
+ * of an answer); {@code current} is the reference to scroll to. A selection (focusReference = false) is only tinted.
+ */
+function renderRegulation(regulation, references = [], current = 0, focusReference = true, label = "") {
     const scrollPosition = regulationText.scrollTop;
     closeSelectionPrompt();
     regulationClient.hidden = false;
     regulationClient.textContent = regulation.klient;
     regulationText.hidden = false;
     regulationStatus.textContent = "";
-    if (!reference) {
-        regulationText.textContent = regulation.tekst;
-        regulationText.scrollTop = 0;
-        return;
-    }
+    markLabel.textContent = label;
+    marks = [];
+    currentMark = -1;
 
-    // The index uses 1-based offsets in the original Java string (UTF-16, like JS).
-    const offset = reference.position - 1;
-    if (!Number.isInteger(offset) || offset < 0 || !reference.text
-        || !regulation.tekst.startsWith(reference.text, offset)) {
-        regulationText.textContent = regulation.tekst;
-        regulationText.scrollTop = 0;
-        regulationStatus.textContent = "Nie można wskazać cytatu w aktualnej treści regulaminu.";
-        if (focusReference) {
-            regulationText.scrollIntoView({ block: "nearest" });
+    const found = [];
+    let missing = 0;
+    references.forEach((reference, index) => {
+        // The index uses 1-based offsets in the original Java string (UTF-16, like JS).
+        const offset = reference.position - 1;
+        if (Number.isInteger(offset) && offset >= 0 && reference.text
+            && regulation.tekst.startsWith(reference.text, offset)) {
+            found.push({ offset, end: offset + reference.text.length, index });
+        } else {
+            missing++;
         }
+    });
+    found.sort((a, b) => a.offset - b.offset);
+    const nodes = [];
+    let from = 0;
+    for (const item of found) {
+        if (item.offset < from) {
+            continue;  // overlapping place: the first one already covers it
+        }
+        nodes.push(element("span", regulation.tekst.slice(from, item.offset)));
+        const mark = element("mark", regulation.tekst.slice(item.offset, item.end),
+            focusReference ? "document-highlight" : "document-selection");
+        mark.tabIndex = -1;
+        mark.dataset.reference = String(item.index);
+        nodes.push(mark);
+        if (focusReference) {
+            marks.push(mark);
+        }
+        from = item.end;
+    }
+    nodes.push(element("span", regulation.tekst.slice(from)));
+    regulationText.replaceChildren(...nodes);
+    if (missing) {
+        regulationStatus.textContent = found.length
+            ? "Części zaznaczeń nie można wskazać w aktualnej treści regulaminu."
+            : "Nie można wskazać cytatu w aktualnej treści regulaminu.";
+    }
+    if (!focusReference) {
+        regulationText.scrollTop = scrollPosition;
+        updateMarkNav();
         return;
     }
-    const highlight = element("mark", reference.text, focusReference ? "document-highlight" : "document-selection");
-    highlight.tabIndex = -1;
-    regulationText.replaceChildren(element("span", regulation.tekst.slice(0, offset)), highlight,
-        element("span", regulation.tekst.slice(offset + reference.text.length)));
-    if (focusReference) {
-        highlight.focus({ preventScroll: true });
-        highlight.scrollIntoView({ block: "nearest" });
-    } else {
-        regulationText.scrollTop = scrollPosition;
+    if (!marks.length) {
+        regulationText.scrollTop = 0;
+        updateMarkNav();
+        return;
     }
+    const wanted = marks.findIndex(mark => Number(mark.dataset.reference) === current);
+    showMark(wanted >= 0 ? wanted : 0);
 }
 
-async function openRegulation(clientId, reference) {
+async function openRegulation(clientId, references = [], current = 0, label = "") {
     if (!clientId) {
         clearRegulation();
         return;
@@ -325,7 +423,16 @@ async function openRegulation(clientId, reference) {
             return;
         }
     }
-    renderRegulation(displayedRegulation, reference);
+    renderRegulation(displayedRegulation, references, current, true, label);
+}
+
+/** The regulation as it belongs to a past answer: with its parameter places marked, if it had any. */
+function showTurnRegulation(turn) {
+    if (turn.marks) {
+        openRegulation(turn.marks.clientId, turn.marks.references, 0, turn.marks.label);
+    } else {
+        openRegulation(turn.clientId || clientSelect.value);
+    }
 }
 
 function openSource(turn, source) {
@@ -334,7 +441,10 @@ function openSource(turn, source) {
     }
     sourceList.querySelector(".selected")?.classList.remove("selected");
     byId(sourceId(turn, source.numer)).classList.add("selected");
-    openRegulation(source.klientId, { position: source.pozycja, text: source.tekst });
+    // mark all sources of this answer that come from the same regulation, starting at the clicked one
+    const sameRegulation = turn.sources.filter(item => item.klientId === source.klientId);
+    openRegulation(source.klientId, sameRegulation.map(item => ({ position: item.pozycja, text: item.tekst })),
+        sameRegulation.indexOf(source), "Źródła odpowiedzi");
 }
 
 function renderQuestionList() {
@@ -353,7 +463,7 @@ function renderQuestionList() {
                 selectTab(chatTab);
             }
             showSources(turn);
-            openRegulation(turn.clientId || clientSelect.value);
+            showTurnRegulation(turn);
             turn.article.focus({ preventScroll: true });
             turn.article.scrollIntoView({ block: "nearest" });
         });
@@ -471,7 +581,11 @@ function switchConversation() {
     questionInput.value = draft;
     setChatStatus(activeConversation, status);
     showSources(turns.at(-1));
-    openRegulation(clientSelect.value || turns.at(-1)?.clientId);
+    if (turns.length) {
+        showTurnRegulation(turns.at(-1));
+    } else {
+        openRegulation(clientSelect.value);
+    }
     scrollToLatestQuestion();
 }
 
@@ -483,14 +597,16 @@ function startTurn(question, conversation, excerpt) {
         excerpt,
         context: element("p", "", "turn-context"),
         facts: element("div"),
-        answer: element("div", "", "turn-answer")
+        answer: element("div", "", "turn-answer"),
+        sourceRow: element("div", "", "turn-sources")
     };
     turn.context.hidden = true;
+    turn.sourceRow.hidden = true;
     article.append(element("h2", question, "turn-question"));
     if (excerpt) {
         article.append(element("blockquote", excerpt.text, "turn-excerpt"));
     }
-    article.append(turn.context, turn.facts, turn.answer);
+    article.append(turn.context, turn.facts, turn.answer, turn.sourceRow);
     conversation.turns.push(turn);
     chatHistory.append(article);
     examples.hidden = true;
@@ -500,6 +616,26 @@ function startTurn(question, conversation, excerpt) {
     }
     scrollToLatestQuestion();
     return turn;
+}
+
+/** Numbered sources right under the answer; a click marks them in the regulation. */
+function renderTurnSources(turn) {
+    turn.sourceRow.replaceChildren();
+    turn.sourceRow.hidden = !turn.sources.length;
+    if (!turn.sources.length) {
+        return;
+    }
+    const manyRegulations = new Set(turn.sources.map(source => source.klientId)).size > 1;
+    turn.sourceRow.append(element("span", "Źródła:", "turn-sources-label"));
+    for (const source of turn.sources) {
+        const chip = element("button", "", "source-chip");
+        chip.type = "button";
+        chip.title = source.klient + " · " + source.paragraf + (source.punkt == null ? "" : ", pkt " + source.punkt);
+        chip.append(element("span", "[" + source.numer + "]", "source-number"),
+            element("span", (manyRegulations ? source.klient + ", " : "") + shortPlace(source.paragraf, source.punkt)));
+        chip.addEventListener("click", () => openSource(turn, source));
+        turn.sourceRow.append(chip);
+    }
 }
 
 function onEvent(turn, name, data) {
@@ -520,6 +656,7 @@ function onEvent(turn, name, data) {
         case "zrodla":
             turn.sources = data;
             turn.waiting = false;
+            renderTurnSources(turn);
             if (activeSourceTurn === turn) {
                 showSources(turn);
             }
@@ -530,6 +667,12 @@ function onEvent(turn, name, data) {
                 turn.facts.append(element("p", "Regulamin niespójny", "turn-alert"));
             }
             turn.facts.append(factTable([data], turn.clientId));
+            // the facts table already lists every place; mark them all in the regulation instead of repeating chips
+            turn.sourceRow.hidden = true;
+            turn.marks = { clientId: turn.clientId, references: referencesOf(data), label: data.etykieta };
+            if (activeSourceTurn === turn && !turn.excerpt && turn.clientId) {
+                openRegulation(turn.clientId, turn.marks.references, 0, data.etykieta);
+            }
             break;
         case "tekst":
             setChatStatus(turn.conversation, "Odpowiedź w toku…");
@@ -600,7 +743,7 @@ async function askQuestion(question, excerpt) {
     if (excerpt) {
         dismissSelectionPrompt();
         if (displayedRegulation?.klientId === excerpt.clientId) {
-            renderRegulation(displayedRegulation, excerpt, false);
+            renderRegulation(displayedRegulation, [excerpt], 0, false);
         }
         selectTab(chatTab);
     } else {
@@ -722,4 +865,6 @@ for (const button of examples.querySelectorAll("button")) {
     });
 }
 byId("retry").addEventListener("click", loadClients);
+byId("mark-prev").addEventListener("click", () => showMark(currentMark - 1));
+byId("mark-next").addEventListener("click", () => showMark(currentMark + 1));
 loadClients();

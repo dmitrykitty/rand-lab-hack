@@ -221,21 +221,26 @@ public class RagService {
         return new Facts(parameter.getLabel(), parameter.getUnit(), values);
     }
 
-    /** Deterministic answer from the facts: all values with their places in the regulation. */
+    /**
+     * Deterministic answer from the facts: a short conclusion. The places of every value are shown next to it
+     * (facts table and marks in the regulation), so the text does not repeat them.
+     */
     private static String describe(String clientName, Facts facts) {
-        Map<Integer, List<String>> places = new LinkedHashMap<>();
-        for (FactValue value : facts.values()) {
-            places.computeIfAbsent(value.value(), v -> new ArrayList<>()).add(value.paragraph() + ", pkt " + value.point());
-        }
-        String listed = places.entrySet().stream()
-                .map(e -> e.getKey() + " " + facts.unit() + " (" + String.join("; ", e.getValue()) + ")")
-                .collect(Collectors.joining(", "));
+        List<Integer> distinct = facts.values().stream().map(FactValue::value).distinct().toList();
+        int places = facts.values().size();
         if (facts.consistent()) {
-            return facts.label() + " w regulaminie klienta " + clientName + ": " + listed + ".";
+            String where = places == 1
+                    ? " (" + facts.values().getFirst().paragraph() + ", pkt " + facts.values().getFirst().point() + ")."
+                    : " — ta sama wartość we wszystkich " + places + " miejscach, w których regulamin o tym mówi.";
+            return facts.label() + " w regulaminie klienta " + clientName + ": " + distinct.getFirst() + " "
+                    + facts.unit() + where;
         }
-        return "Regulamin klienta " + clientName + " nie jest spójny w sprawie: " + facts.label().toLowerCase()
-                + ". Podaje " + places.size() + (fewForm(places.size()) ? " różne" : " różnych") + " wartości: " + listed
-                + ". Przed podjęciem decyzji należy ustalić z klientem, która wartość obowiązuje.";
+        String values = distinct.subList(0, distinct.size() - 1).stream().map(String::valueOf)
+                .collect(Collectors.joining(", ")) + " i " + distinct.getLast() + " " + facts.unit();
+        return "Regulamin klienta " + clientName + " nie jest spójny: dla parametru „" + facts.label().toLowerCase()
+                + "” podaje " + distinct.size() + (fewForm(distinct.size()) ? " różne" : " różnych") + " wartości — "
+                + values + ". Wszystkie miejsca są w tabeli i zaznaczone w treści regulaminu. "
+                + "Przed podjęciem decyzji należy ustalić z klientem, która wartość obowiązuje.";
     }
 
     private ChatClient.ChatClientRequestSpec prompt(RagContext context) {
