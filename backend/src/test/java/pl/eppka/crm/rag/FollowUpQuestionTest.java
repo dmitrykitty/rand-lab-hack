@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.verify;
@@ -57,7 +58,7 @@ class FollowUpQuestionTest {
         assertThat(context.carried()).containsExactly("parametr");
         // without facts the search looks for the topic, not for the words "A dla"
         verify(sentences).search(any(), eq(analyzerKeywords(ContractParameter.COMPLAINT_DEADLINE_DAYS)), anyDouble(),
-                eq(2), eq(SCOPE));
+                eq(2), isNull(), isNull(), eq(SCOPE));
     }
 
     @Test

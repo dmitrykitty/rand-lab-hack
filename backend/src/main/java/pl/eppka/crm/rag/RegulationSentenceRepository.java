@@ -18,7 +18,8 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
     void deleteByClientId(Integer clientId);
 
     /**
-     * Hybrid search over sentences of visible regulations (optionally of one client):
+     * Hybrid search over sentences of visible regulations (optionally of one client, and of one paragraph
+     * ({@code paragraphPrefix}, e.g. "§ 7.%") and point of it):
      * <ul>
      * <li>vector: cosine similarity to the question embedding (understands inflection and paraphrases),
      *     only above {@code minSimilarity};</li>
@@ -32,6 +33,8 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
             WITH candidates AS (
                 SELECT s.* FROM regulation_sentence s
                 WHERE (CAST(:clientId AS integer) IS NULL OR s.client_id = CAST(:clientId AS integer))
+                  AND (CAST(:paragraphPrefix AS text) IS NULL OR s.paragraph LIKE CAST(:paragraphPrefix AS text))
+                  AND (CAST(:point AS integer) IS NULL OR s.point = CAST(:point AS integer))
                   AND (CAST(:scope AS text) IS NULL
                        OR s.client_id IN (SELECT z.klient_id FROM zakresy z WHERE z.zakres = CAST(:scope AS text)))
             ),
@@ -67,7 +70,19 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
             LIMIT 40
             """)
     List<RegulationFragment> search(String embedding, String keywords, double minSimilarity, Integer clientId,
-                                    String scope);
+                                    String paragraphPrefix, Integer point, String scope);
+
+    /** Every sentence of one paragraph (and point) of a client's regulation, in document order. */
+    @Query(nativeQuery = true, value = """
+            SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
+                   s.char_offset AS "position", s.content AS "text",
+                   CAST(NULL AS double precision) AS "similarity", 'miejsce' AS "match"
+            FROM regulation_sentence s JOIN klienci k ON k.id = s.client_id
+            WHERE s.client_id = :clientId AND s.paragraph LIKE :paragraphPrefix
+              AND (CAST(:point AS integer) IS NULL OR s.point = CAST(:point AS integer))
+            ORDER BY s.char_offset
+            """)
+    List<RegulationFragment> findAtPlace(Integer clientId, String paragraphPrefix, Integer point);
 
     @Query(nativeQuery = true, value = """
             SELECT s.client_id AS "clientId", k.nazwa AS "clientName", s.paragraph AS "paragraph", s.point AS "point",
@@ -104,7 +119,7 @@ public interface RegulationSentenceRepository extends JpaRepository<RegulationSe
         /** Cosine similarity to the question (0–1); null for facts, selections or when the model is unavailable. */
         Double getSimilarity();
 
-        /** How the sentence was found: "wektor", "slowa", "oba", "fakt" or "zaznaczenie". */
+        /** How the sentence was found: "wektor", "slowa", "oba", "fakt", "miejsce" or "zaznaczenie". */
         String getMatch();
     }
 }

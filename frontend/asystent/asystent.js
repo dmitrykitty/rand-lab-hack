@@ -130,6 +130,9 @@ function relevance(source) {
     if (source.dopasowanie === "zaznaczenie") {
         return null;
     }
+    if (source.dopasowanie === "miejsce") {
+        return { label: "wskazane miejsce", className: "exact", title: "Zdanie z paragrafu wskazanego w pytaniu" };
+    }
     if (source.trafnosc == null) {
         return { label: "słowa kluczowe", className: "medium", title: "Znalezione po słowach kluczowych" };
     }
@@ -471,8 +474,9 @@ function openSource(turn, source) {
     }
     sourceList.querySelector(".selected")?.classList.remove("selected");
     byId(sourceId(turn, source.numer)).classList.add("selected");
-    // mark all sources of this answer that come from the same regulation, starting at the clicked one
-    const sameRegulation = turn.sources.filter(item => item.klientId === source.klientId);
+    // mark all shown sources of this answer that come from the same regulation, starting at the clicked one
+    const shown = visibleSources(turn).includes(source) ? visibleSources(turn) : turn.sources;
+    const sameRegulation = shown.filter(item => item.klientId === source.klientId);
     openRegulation(source.klientId, sameRegulation.map(item => ({ position: item.pozycja, text: item.tekst })),
         sameRegulation.indexOf(source), "Źródła odpowiedzi");
 }
@@ -509,7 +513,8 @@ function showSources(turn) {
         renderQuestionList();
     }
     sourceList.replaceChildren();
-    const count = turn?.sources.length ?? 0;
+    const sources = turn ? visibleSources(turn) : [];
+    const count = sources.length;
     sourceCount.textContent = String(count);
     sourceCount.hidden = count === 0;
     sourcePlaceholder.hidden = count > 0;
@@ -523,7 +528,7 @@ function showSources(turn) {
     sourcePlaceholder.textContent = turn.waiting
         ? "Wyszukiwanie fragmentów regulaminu…"
         : "Brak źródeł dla tej odpowiedzi.";
-    for (const source of turn.sources) {
+    for (const source of sources) {
         const card = element("li", "", "source-card");
         card.id = sourceId(turn, source.numer);
         const heading = element("button", "", "document-link");
@@ -581,6 +586,7 @@ function appendAnswer(turn, chunk, flush = false) {
         const sources = citedNumbers(match[1])
             .map(number => turn.sources.find(item => item.numer === number))
             .filter(Boolean);
+        sources.forEach(source => turn.cited.add(source.numer));
         if (!sources.length) {
             continue;
         }
@@ -649,7 +655,7 @@ function startTurn(question, conversation, excerpt) {
     article.tabIndex = -1;
     const turn = {
         id: nextTurn++, article, question, conversation, clientId: null, parameter: null, contextKnown: false,
-        sources: [], pending: "", waiting: true,
+        sources: [], cited: new Set(), answered: false, showAll: false, pending: "", waiting: true,
         excerpt,
         context: element("p", "", "turn-context"),
         facts: element("div"),
@@ -674,6 +680,27 @@ function startTurn(question, conversation, excerpt) {
     return turn;
 }
 
+/**
+ * Sources the answer is based on. Once the model has answered and cited some of them, only those are shown:
+ * the rest were found by the search but not used, and would only distract. They stay one click away.
+ */
+function visibleSources(turn) {
+    return !turn.answered || turn.showAll || !turn.cited.size
+        ? turn.sources : turn.sources.filter(source => turn.cited.has(source.numer));
+}
+
+/** After the answer: keep the cited sources, unless the model cited none (then all of them stay). */
+function finishSources(turn) {
+    turn.answered = true;
+    if (turn.marks || !turn.cited.size || turn.cited.size >= turn.sources.length) {
+        return;
+    }
+    renderTurnSources(turn);
+    if (activeSourceTurn === turn) {
+        showSources(turn);
+    }
+}
+
 /** Numbered sources right under the answer; a click marks them in the regulation. */
 function renderTurnSources(turn) {
     turn.sourceRow.replaceChildren();
@@ -681,9 +708,10 @@ function renderTurnSources(turn) {
     if (!turn.sources.length) {
         return;
     }
-    const manyRegulations = new Set(turn.sources.map(source => source.klientId)).size > 1;
+    const sources = visibleSources(turn);
+    const manyRegulations = new Set(sources.map(source => source.klientId)).size > 1;
     turn.sourceRow.append(element("span", "Źródła:", "turn-sources-label"));
-    for (const source of turn.sources) {
+    for (const source of sources) {
         const chip = element("button", "", "source-chip");
         chip.type = "button";
         chip.title = source.klient + " · " + source.paragraf + (source.punkt == null ? "" : ", pkt " + source.punkt);
@@ -692,6 +720,22 @@ function renderTurnSources(turn) {
             relevanceBadge(source));
         chip.addEventListener("click", () => openSource(turn, source));
         turn.sourceRow.append(chip);
+    }
+    const unused = turn.sources.length - turn.sources.filter(source => turn.cited.has(source.numer)).length;
+    if (turn.answered && turn.cited.size && unused > 0) {
+        const toggle = element("button", turn.showAll ? "Ukryj nieużyte" : "+ " + unused + " nieużyte w odpowiedzi",
+            "sources-toggle");
+        toggle.type = "button";
+        toggle.title = "Fragmenty znalezione przez wyszukiwanie, na które odpowiedź się nie powołuje";
+        toggle.addEventListener("click", () => {
+            turn.showAll = !turn.showAll;
+            renderTurnSources(turn);
+            if (activeSourceTurn === turn) {
+                showSources(turn);
+            }
+            turn.sourceRow.querySelector(".sources-toggle")?.focus();
+        });
+        turn.sourceRow.append(toggle);
     }
 }
 
@@ -725,6 +769,9 @@ function onEvent(turn, name, data) {
             if (data.parametr) {
                 parts.push(contextPart("Temat: " + (parameterLabels[data.parametr] ?? data.parametr),
                     carried.includes("parametr")));
+            }
+            if (data.miejsce) {
+                parts.push(contextPart("Miejsce: " + data.miejsce, false));
             }
             turn.context.replaceChildren(...parts.flatMap((part, index) => index ? [" · ", part] : [part]));
             turn.context.hidden = false;
@@ -863,6 +910,7 @@ async function askQuestion(question, excerpt) {
     } finally {
         const follow = followingChat(turn);
         appendAnswer(turn, "", true);
+        finishSources(turn);
         if (turn.waiting) {
             turn.waiting = false;
             if (activeSourceTurn === turn) {

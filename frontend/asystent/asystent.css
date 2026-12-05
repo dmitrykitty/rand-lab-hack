@@ -135,6 +135,8 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 .source-chip:hover { border-color: var(--green); background: var(--tint); }
 .source-chip .source-number { margin-right: 0; font-weight: 700; }
+.sources-toggle { padding: 3px 6px; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; }
+.sources-toggle:hover { color: var(--link); }
 .relevance { padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .relevance.exact, .relevance.high { background: var(--tint); color: var(--link); }
 .relevance.medium { background: var(--canvas); color: var(--ink); }

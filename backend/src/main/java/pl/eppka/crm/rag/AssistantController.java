@@ -85,7 +85,7 @@ public class AssistantController {
                 .mapToObj(index -> Source.from(index + 1, context.sources().get(index))).toList();
         List<ServerSentEvent<Object>> prefix = new ArrayList<>();
         prefix.add(event("kontekst", new Context(context.clientId(), context.clientName(), context.parameter(),
-                context.carried())));
+                context.carried(), context.place() == null ? null : context.place().label())));
         prefix.add(event("zrodla", sources));
         if (context.facts() != null) {
             prefix.add(event("fakty", ParameterFacts.from(context.parameter(), context.facts())));
@@ -146,8 +146,12 @@ public class AssistantController {
 
     record Regulation(Integer klientId, String klient, String tekst) {}
 
-    /** @param przeniesione what was taken from the previous question: "klient", "parametr" */
-    private record Context(Integer klientId, String klient, ContractParameter parametr, List<String> przeniesione) {}
+    /**
+     * @param przeniesione what was taken from the previous question: "klient", "parametr"
+     * @param miejsce      the paragraph (and point) the question points at, e.g. "§ 7 pkt 2"
+     */
+    private record Context(Integer klientId, String klient, ContractParameter parametr, List<String> przeniesione,
+                           String miejsce) {}
 
     record ParameterFacts(ContractParameter parametr, String etykieta, String jednostka,
                           List<FactValue> wartosci, boolean sprzeczne) {

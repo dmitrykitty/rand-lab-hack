@@ -11,7 +11,7 @@
 | Odszyfrowane wiersze bazy | **4361 / 4361**, 0 błędów HMAC |
 | Odzyskane załączniki | **272 / 272**, każdy zgodny z SHA-256 z bazy |
 | Zgodność nowego backendu z oryginalnym API | **161 / 161** odpowiedzi identycznych z zarejestrowanymi w starym systemie |
-| Jakość asystenta (pytania ze znaną odpowiedzią) | **2486 / 2487** ([raport](docs/jakosc-rag.md)) |
+| Jakość asystenta (pytania ze znaną odpowiedzią) | **2491 / 2492** ([raport](docs/jakosc-rag.md)) |
 | Przeanalizowane regulaminy | **103** regulaminy, 16 519 zdań, 8 parametrów umowy |
 | Wykryte sprzeczności | **617 z 824** par „klient × parametr” ma w regulaminie kilka różnych wartości (do 18) |
 | Odpowiedź o parametr umowy | **< 0,1 s**, bez modelu językowego |
@@ -32,6 +32,8 @@
 - **Pytania otwarte.** „Kto rozstrzyga spory?”, „Gdzie wykonywane są prace?” — wyszukiwanie hybrydowe znajduje zdania, a lokalny model odpowiada wyłącznie na ich podstawie i cytuje je jako [1], [2]. Kliknięcie cytatu przewija regulamin do zdania.
 - **Pytania uzupełniające.** „A okres wypowiedzenia?”, „A dla Pensjonatu Jakubowski?” — asystent przenosi klienta albo temat z poprzedniego pytania i pisze, co przeniósł.
 - **Uczciwe „nie wiem”.** Gdy nic w regulaminach nie pasuje, odpowiada od razu „Nie znalazłem…”, zamiast zgadywać. Przy słabym dopasowaniu ostrzega, a przy każdym źródle pokazuje jego trafność.
+- **Pytania o paragraf i punkt.** „W 7 paragrafie znajdź siedzibę zamawiającego”, „Jaki jest czas reakcji w § 7 pkt 3?”, „Co jest w paragrafie dziewiątym?” — asystent rozumie numer, punkt i liczebnik, szuka tylko w tym miejscu, a pytanie o samą treść miejsca dostaje dosłowną listę zapisów, bez modelu.
+- **Tylko użyte źródła.** Pod odpowiedzią modelu widać fragmenty, na które się powołała; pozostałe znalezione zdania są o jedno kliknięcie dalej.
 - **Pytanie o zaznaczenie.** Zaznacz fragment regulaminu i zapytaj o niego.
 - **Zakresy widoczności.** Pracownik widzi i przeszukuje tylko regulaminy swoich klientów; filtr jest w samym zapytaniu SQL, także dla wyszukiwania wektorowego.
 
@@ -48,7 +50,7 @@
 - **Każdą odpowiedź da się sprawdzić jednym kliknięciem.** Cytat albo wartość w tabeli przewija regulamin do konkretnego zdania i je podświetla.
 - **Dane nie opuszczają serwera.** Model językowy i model embeddingów działają lokalnie w Ollama, bez kluczy API i bez chmury. Całość startuje jednym `docker compose up` i działa na zwykłym CPU.
 - **Szybko tam, gdzie to ważne.** Pytania o parametry umowy nie dotykają modelu językowego i odpowiadają w ułamku sekundy; model jest używany tylko do pytań otwartych i odpowiada strumieniowo.
-- **Jakość jest zmierzona, nie „na oko”.** 2472 pytania wygenerowane z faktów i 15 trudnych pytań napisanych ręcznie (literówki, odmiana nazw, pytania poza tematem, prompt injection, klient spoza zakresu): 2486 z 2487 poprawnych. Jedyny błąd jest opisany w raporcie.
+- **Jakość jest zmierzona, nie „na oko”.** 2472 pytania wygenerowane z faktów i 20 trudnych pytań napisanych ręcznie (literówki, odmiana nazw, pytania o paragraf i punkt, pytania poza tematem, prompt injection, klient spoza zakresu): 2491 z 2492 poprawnych. Jedyny błąd jest opisany w raporcie.
 - **Zgodność potwierdzona testem, nie deklaracją.** 161 żądań porównanych z odpowiedziami oryginalnego systemu, frontend bez zmian.
 - **Zwykły, czytelny kod.** Standardowe startery Spring Boot, pakiety według funkcji (`api`, `account`, `client`, `record`, `attachment`, `rag`), testy jednostkowe, migracje Flyway. Każdy krok projektu jest opisany w [`docs/obyasneniya.md`](docs/obyasneniya.md).
 
@@ -248,7 +250,7 @@ Wybór klienta otwiera jego regulamin i historię pytań. Kliknięcie cytatu lub
 
 Zaznaczenie tekstu regulaminu otwiera pole „Zapytaj o zaznaczenie”. Pytanie, cytat i odpowiedź trafiają do czatu. Żądanie POST zawiera wtedy `klientId` i pole `fragment` w postaci `{pozycja,tekst}`. Pozycja jest liczona od 1 w jednostkach UTF-16, a backend porównuje zaznaczenie z aktualnym regulaminem klienta.
 
-Każde zdarzenie SSE zawiera JSON. `kontekst` podaje `klientId`, `klient`, `parametr` i `przeniesione` — co zostało wzięte z poprzedniego pytania (`klient`, `parametr`). Pytanie uzupełniające („A okres wypowiedzenia?”, „A dla Hydronet s.c.?”) korzysta z pola `poprzedni`; serwer nie przechowuje stanu rozmowy, a klient wybrany z listy zawsze ma pierwszeństwo. Po nim przychodzą `zrodla` z numerami cytatów i opcjonalne `fakty` w formacie takim jak w analizie klienta. Kolejne zdarzenia `tekst` zawierają pole `tekst`. Sukces kończy się zdarzeniem `koniec`, a błąd modelu zdarzeniem `blad`. Błędy przed rozpoczęciem strumienia zwracają właściwy status HTTP oraz JSON `{"kod":404,"blad":"…"}`.
+Każde zdarzenie SSE zawiera JSON. `kontekst` podaje `klientId`, `klient`, `parametr`, `miejsce` (paragraf i punkt wskazany w pytaniu, np. `§ 7 pkt 2`) i `przeniesione` — co zostało wzięte z poprzedniego pytania (`klient`, `parametr`). Pytanie uzupełniające („A okres wypowiedzenia?”, „A dla Hydronet s.c.?”) korzysta z pola `poprzedni`; serwer nie przechowuje stanu rozmowy, a klient wybrany z listy zawsze ma pierwszeństwo. Po nim przychodzą `zrodla` z numerami cytatów i opcjonalne `fakty` w formacie takim jak w analizie klienta. Kolejne zdarzenia `tekst` zawierają pole `tekst`. Sukces kończy się zdarzeniem `koniec`, a błąd modelu zdarzeniem `blad`. Błędy przed rozpoczęciem strumienia zwracają właściwy status HTTP oraz JSON `{"kod":404,"blad":"…"}`.
 
 Sprawdzenie od zera używa oddzielnego projektu i zachowuje bazę uruchomionego portalu. Polecenie `down -v` usuwa bazę oraz pobrane modele tylko w projekcie `eppka-assistant-test`. Skrypt pomiarowy zakłada pełny import i zapisuje w tym projekcie konta testowe z losowym hasłem.
 
@@ -259,7 +261,7 @@ python -m tests.assistant.check_stream --project eppka-assistant-test --url http
 tests/contract/run.sh --summary
 ```
 
-Pomiar jakości asystenta (etap E): pytania ze znaną poprawną odpowiedzią — wygenerowane z faktów (103 klientów × parametry × 3 sformułowania) i 15 trudnych pytań napisanych ręcznie. Skrypt sam tworzy i usuwa konta testowe, więc można go uruchomić na działającym portalu; wynik trafia do [`docs/jakosc-rag.md`](docs/jakosc-rag.md) (ostatnio: 2486 z 2487).
+Pomiar jakości asystenta (etap E): pytania ze znaną poprawną odpowiedzią — wygenerowane z faktów (103 klientów × parametry × 3 sformułowania) i 20 trudnych pytań napisanych ręcznie. Skrypt sam tworzy i usuwa konta testowe, więc można go uruchomić na działającym portalu; wynik trafia do [`docs/jakosc-rag.md`](docs/jakosc-rag.md) (ostatnio: 2491 z 2492).
 
 ```sh
 python -m tests.assistant.evaluate --project eppka --url http://127.0.0.1:8081 --markdown docs/jakosc-rag.md

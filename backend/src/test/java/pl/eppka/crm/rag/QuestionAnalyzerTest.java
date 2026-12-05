@@ -78,6 +78,54 @@ class QuestionAnalyzerTest {
         assertThat(analyzer.asksOnlyAboutClient(question, client)).isEqualTo(onlyClient);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "-", textBlock = """
+            w 7 paragrafie znajdz jaka jest siedziba zamawiajacego | 7  | -
+            Co jest w § 7?                                       | 7  | -
+            Co mówi §7 pkt 2?                                    | 7  | 2
+            Jaki rabat jest w paragrafie 9 ust. 4?               | 9  | 4
+            Pokaż par. 3, punkt 2                                | 3  | 2
+            punkt drugi paragrafu siódmego                       | 7  | 2
+            w paragrafie dziesiątym                              | 10 | -
+            w paragrafie siodmym, 3 punkt                        | 7  | 3
+            § 12.3 regulaminu                                    | 12 | 3
+            """)
+    void recognisesAPlaceInTheRegulation(String question, int paragraph, Integer point) {
+        assertThat(analyzer.detectPlace(question)).contains(new RegulationPlace(paragraph, point));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            W jakim terminie składa się reklamację?
+            Wynagrodzenie płatne jest w terminie 7 dni
+            Co jest w punkcie 3?
+            Jakie są odsetki ustawowe?
+            """)
+    void questionsWithoutAParagraphHaveNoPlace(String question) {
+        assertThat(analyzer.detectPlace(question)).isEmpty();
+    }
+
+    @Test
+    void separatesThePlaceFromWhatIsAskedAboutIt() {
+        Client client = new Client();
+        client.setName("Hydronet s.c.");
+
+        assertThat(analyzer.withoutPlace("w 7 paragrafie znajdz jaka jest siedziba zamawiajacego"))
+                .isEqualTo("w znajdz jaka jest siedziba zamawiajacego");
+        assertThat(analyzer.asksOnlyAboutPlace("Co jest w § 7 pkt 2 u Hydronet s.c.?", client)).isTrue();
+        assertThat(analyzer.asksOnlyAboutPlace("Podsumuj paragraf 9", null)).isTrue();
+        assertThat(analyzer.asksOnlyAboutPlace("w 7 paragrafie jaka jest siedziba zamawiajacego", client)).isFalse();
+    }
+
+    @Test
+    void aPlaceContainsOnlyItsOwnParagraphAndPoint() {
+        RegulationPlace paragraph = new RegulationPlace(7, null);
+        assertThat(paragraph.contains("§ 7. Odpowiedzialność", 3)).isTrue();
+        assertThat(paragraph.contains("§ 17. Inne", 3)).isFalse();
+        assertThat(new RegulationPlace(7, 2).contains("§ 7. Odpowiedzialność", 3)).isFalse();
+        assertThat(paragraph.contains("Nagłówek", null)).isFalse();
+    }
+
     @Test
     void keywordsAreAnOrQueryWithPrefixes() {
         assertThat(analyzer.keywords("Jaki jest termin reklamacji?")).isEqualTo("termin:* | reklamacji:*");

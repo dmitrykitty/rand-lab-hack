@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import pl.eppka.crm.account.Account;
@@ -46,6 +47,33 @@ class QuestionAnalyzer {
             "co", "z", "ze", "jak", "tak", "samo", "też", "również", "tym", "tego", "wygląda", "jest", "ma",
             "klient", "klienta", "kliencie", "firma", "firmy", "firmie", "przypadku", "regulaminie");
 
+    /* Places in a regulation: "§ 7", "par. 7", "paragraf 7", "w 7 paragrafie", "w paragrafie siódmym"; "pkt 2", "ust. 2",
+       "punkt 2", "2 punkt", "w punkcie drugim"; "§ 7.2". Ordinals with and without Polish letters ("siodmym"). */
+    private static final String ORDINAL = "(pierwsz|drug|trzec|czwart|piąt|piat|szóst|szost|siódm|siodm|ósm|osm|"
+            + "dziewiąt|dziewiat|dziesiąt|dziesiat|jedenast|dwunast|trzynast|czternast|piętnast|pietnast)\\p{L}*";
+    private static final List<String> ORDINAL_STEMS = List.of("pierwsz", "drug", "trzec", "czwart", "piąt|piat",
+            "szóst|szost", "siódm|siodm", "ósm|osm", "dziewiąt|dziewiat", "dziesiąt|dziesiat", "jedenast", "dwunast",
+            "trzynast", "czternast", "piętnast|pietnast");
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS;
+    private static final Pattern PARAGRAPH_AND_POINT = Pattern.compile("§\\s*(\\d+)\\.(\\d+)\\b", FLAGS);
+    private static final String POINT_WORD = "(?:punkt|ustęp|ustep)\\p{L}*";
+    /* In priority order: "punkt drugi paragrafu siódmego" — "paragrafu siódmego" wins over "drugi paragrafu". */
+    private static final List<Pattern> PARAGRAPH = Stream.of("§\\s*(\\d+)", "\\bpar\\.\\s*(\\d+)",
+                    "\\bparagraf\\p{L}*\\s+(?:nr\\.?\\s*)?(\\d+)", "\\bparagraf\\p{L}*\\s+" + ORDINAL,
+                    "\\b(\\d+)\\.?\\s+paragraf\\p{L}*", "\\b" + ORDINAL + "\\s+paragraf\\p{L}*")
+            .map(regex -> Pattern.compile(regex, FLAGS)).toList();
+    private static final List<Pattern> POINT = Stream.of("\\b(?:pkt|ust)\\.?\\s*(\\d+)",
+                    "\\b" + POINT_WORD + "\\s+(?:nr\\.?\\s*)?(\\d+)", "\\b" + POINT_WORD + "\\s+" + ORDINAL,
+                    "\\b(\\d+)\\.?\\s+" + POINT_WORD, "\\b" + ORDINAL + "\\s+" + POINT_WORD)
+            .map(regex -> Pattern.compile(regex, FLAGS)).toList();
+    /** Words of "Co jest w § 7 pkt 2?", "Pokaż § 7", "Podsumuj paragraf 9" — a question about a place, not a topic. */
+    private static final Set<String> PLACE_ONLY_FILLER = Set.of("co", "jest", "są", "w", "we", "z", "ze", "i", "a", "o",
+            "czym", "mówi", "mowi", "zawiera", "treść", "tresc", "pokaż", "pokaz", "znajdź", "znajdz", "przeczytaj",
+            "streść", "stresc", "podsumuj", "napisane", "napisano", "jak", "brzmi", "regulamin", "regulaminu",
+            "regulaminie", "klient", "klienta", "dla", "u", "mi", "tam", "to", "tego", "się", "sie", "proszę", "prosze",
+            "wyświetl", "wyswietl", "zapis", "zapisy", "zapisane", "umowy", "umowie", "jaki", "jaka", "jakie",
+            "dokładnie", "dokladnie", "cały", "caly", "całą", "cala", "ma", "mamy");
+
     private final ClientRepository clients;
 
     boolean asksAboutCapabilities(String question) {
@@ -79,6 +107,61 @@ class QuestionAnalyzer {
 
     private static List<String> words(String text) {
         return WORD.matcher(text).results().map(match -> match.group()).toList();
+    }
+
+    /** The paragraph (and point) the question points at; a point without a paragraph is not a place. */
+    Optional<RegulationPlace> detectPlace(String question) {
+        Matcher both = PARAGRAPH_AND_POINT.matcher(question);
+        if (both.find()) {
+            return Optional.of(new RegulationPlace(Integer.parseInt(both.group(1)), Integer.parseInt(both.group(2))));
+        }
+        Integer paragraph = number(PARAGRAPH, question);
+        return paragraph == null ? Optional.empty()
+                : Optional.of(new RegulationPlace(paragraph, number(POINT, question)));
+    }
+
+    /** The question without "§ 7 pkt 2", so that the numbers do not steer the search. */
+    String withoutPlace(String question) {
+        String text = PARAGRAPH_AND_POINT.matcher(question).replaceAll(" ");
+        for (Pattern pattern : PARAGRAPH) {
+            text = pattern.matcher(text).replaceAll(" ");
+        }
+        for (Pattern pattern : POINT) {
+            text = pattern.matcher(text).replaceAll(" ");
+        }
+        return text.replaceAll("\\s+", " ").strip();
+    }
+
+    /** "Co jest w § 7 pkt 2 u Hydronet s.c.?" asks for the place itself: nothing to search for besides it. */
+    boolean asksOnlyAboutPlace(String question, Client client) {
+        String text = withoutPlace(question);
+        if (client != null) {
+            text = withoutClientName(text, client);
+        }
+        Set<String> nameWords = client == null ? Set.of() : Set.copyOf(words(normalized(client.getName())));
+        return words(normalized(text)).stream()
+                .allMatch(word -> PLACE_ONLY_FILLER.contains(word) || nameWords.contains(word));
+    }
+
+    /** The number of the first pattern that matches: digits or an ordinal ("siódmym" = 7). */
+    private static Integer number(List<Pattern> patterns, String question) {
+        for (Pattern pattern : patterns) {
+            Matcher matcher = pattern.matcher(question);
+            if (!matcher.find()) {
+                continue;
+            }
+            String value = matcher.group(1);
+            if (value.chars().allMatch(Character::isDigit)) {
+                return Integer.parseInt(value);
+            }
+            String lower = value.toLowerCase(Locale.ROOT);
+            for (int index = 0; index < ORDINAL_STEMS.size(); index++) {
+                if (lower.matches("(?:" + ORDINAL_STEMS.get(index) + ").*")) {
+                    return index + 1;
+                }
+            }
+        }
+        return null;
     }
 
     Optional<Client> resolveClient(String question, Integer clientId, Account user) {

@@ -43,6 +43,8 @@ public class RagService {
 
     static final String MODEL_ERROR = "Nie udało się wygenerować odpowiedzi w Ollama. Poniżej znalezione fragmenty.";
     private static final int MAX_SOURCES = 6;
+    /** "Co jest w § 7?" — a whole paragraph is given to the model (a point has 2–3 sentences, a paragraph up to ~20). */
+    private static final int MAX_PLACE_SOURCES = 12;
     /*
      * Calibrated on real questions (bge-m3, best sentence similarity): answerable 0.47–0.75, near the topic but not
      * answered by regulations 0.41–0.60, off-topic 0.35–0.49. Similarity cannot tell "answerable" from "near the
@@ -161,22 +163,43 @@ public class RagService {
             parameter = previous.parameter();
             carried.add("parametr");
         }
+        RegulationPlace place = analyzer.detectPlace(question).orElse(null);
         Integer resolvedId = client.map(Client::getId).orElse(null);
         String clientName = client.map(Client::getName).orElse(null);
 
         if (resolvedId != null && parameter != null) {
-            List<ContractFact> found = facts.findForClient(resolvedId, parameter);
+            List<ContractFact> all = facts.findForClient(resolvedId, parameter);
+            List<ContractFact> found = all.stream()
+                    .filter(fact -> place == null
+                            || place.contains(fact.getSentence().getParagraph(), fact.getSentence().getPoint()))
+                    .toList();
+            if (found.isEmpty() && !all.isEmpty()) {
+                // "Czas reakcji w § 4?" when § 4 says nothing about it: say where the regulation does
+                Facts everywhere = summarize(parameter, all);
+                String places = everywhere.values().stream()
+                        .map(value -> value.paragraph().replaceAll("^(§\\s*\\d+).*", "$1") + " pkt " + value.point())
+                        .distinct().collect(Collectors.joining(", "));
+                return new RagContext(question, resolvedId, clientName, parameter, everywhere,
+                        unique(sentences.findFragments(all.stream().map(fact -> fact.getSentence().getId()).toList())),
+                        "W " + place.label() + " regulaminu klienta " + clientName + " nie ma zapisu o parametrze „"
+                                + parameter.getLabel().toLowerCase() + "”. Regulamin podaje go w: " + places + ".",
+                        null, List.copyOf(carried), place);
+            }
             if (!found.isEmpty()) {
                 Facts summary = summarize(parameter, found);
                 List<RegulationFragment> evidence = unique(sentences.findFragments(
                         found.stream().map(fact -> fact.getSentence().getId()).toList()));
-                return new RagContext(question, resolvedId, clientName, parameter, summary, evidence,
-                        describe(clientName, summary), null, List.copyOf(carried));
+                String answer = place == null ? describe(clientName, summary) : describeAt(place, clientName, summary);
+                return new RagContext(question, resolvedId, clientName, parameter, summary, evidence, answer, null,
+                        List.copyOf(carried), place);
             }
+        }
+        if (place != null) {
+            return prepareAtPlace(question, client.orElse(null), parameter, place, carried, user);
         }
         String searchText = carried.contains("parametr") ? parameter.getLabel()
                 : client.map(c -> analyzer.withoutClientName(question, c)).orElse(question);
-        List<RegulationFragment> sources = search(searchText, resolvedId, user);
+        List<RegulationFragment> sources = search(searchText, resolvedId, null, user);
         String preparedAnswer = null;
         String warning = null;
         Double best = sources.stream().map(RegulationFragment::getSimilarity).filter(similarity -> similarity != null)
@@ -194,7 +217,44 @@ public class RagService {
             warning = WEAK_MATCH_WARNING;
         }
         return new RagContext(question, resolvedId, clientName, parameter, null, sources, preparedAnswer, warning,
-                List.copyOf(carried));
+                List.copyOf(carried), null);
+    }
+
+    /**
+     * A question about a named place ("w 7 paragrafie", "§ 7 pkt 2"): only sentences of that place are sources.
+     * The user chose the place, so there is no similarity threshold; "Co jest w § 7?" gets the whole place.
+     */
+    private RagContext prepareAtPlace(String question, Client client, ContractParameter parameter, RegulationPlace place,
+                                      List<String> carried, Account user) {
+        Integer clientId = client == null ? null : client.getId();
+        String clientName = client == null ? null : client.getName();
+        List<RegulationFragment> sources;
+        String preparedAnswer = null;
+        boolean onlyPlace = analyzer.asksOnlyAboutPlace(question, client);
+        if (client == null && (onlyPlace || parameter != null)) {
+            return new RagContext(question, null, null, parameter, null, List.of(), "Każdy klient ma własny "
+                    + "regulamin, więc " + place.label() + " u każdego brzmi inaczej. Wskaż klienta (wybierz go z "
+                    + "listy albo podaj nazwę w pytaniu).", null, List.copyOf(carried), place);
+        }
+        if (onlyPlace) {
+            // "Co jest w § 7 pkt 2?": the exact text answers it best, without the model and instantly
+            sources = unique(sentences.findAtPlace(clientId, place.headingPrefix(), place.point())).stream()
+                    .limit(MAX_PLACE_SOURCES).toList();
+            if (!sources.isEmpty()) {
+                preparedAnswer = listPlace(place, clientName, sources);
+            }
+        } else {
+            String searchText = analyzer.withoutPlace(client == null ? question : analyzer.withoutClientName(question, client));
+            sources = search(searchText, clientId, place, user);
+        }
+        if (sources.isEmpty()) {
+            preparedAnswer = "Nie znalazłem w " + place.label()
+                    + (clientName == null ? " regulaminów" : " regulaminu klienta " + clientName)
+                    + (parameter == null ? " pasujących zapisów." : " zapisu o parametrze „" + parameter.getLabel().toLowerCase() + "”.")
+                    + " Sprawdź numer paragrafu i punktu w treści regulaminu.";
+        }
+        return new RagContext(question, clientId, clientName, parameter, null, sources, preparedAnswer, null,
+                List.copyOf(carried), place);
     }
 
     Map<ContractParameter, Facts> clientFacts(Integer clientId, Account user) {
@@ -222,15 +282,16 @@ public class RagService {
                 .timeout(Duration.ofSeconds(100));
     }
 
-    private List<RegulationFragment> search(String question, Integer clientId, Account user) {
+    private List<RegulationFragment> search(String question, Integer clientId, RegulationPlace place, Account user) {
         String embedding = null;
         try {
             embedding = RegulationIndexer.toVector(embeddingModel.embed(question));
         } catch (RuntimeException e) {
             log.warn("Question embedding failed, using keyword search only: {}", e.toString());
         }
-        List<RegulationFragment> found = sentences.search(embedding, analyzer.keywords(question), NO_MATCH,
-                clientId, user.getScope());
+        List<RegulationFragment> found = sentences.search(embedding, analyzer.keywords(question),
+                place == null ? NO_MATCH : -1.0, clientId, place == null ? null : place.headingPrefix(),
+                place == null ? null : place.point(), user.getScope());
         return unique(found).stream().limit(MAX_SOURCES).toList();
     }
 
@@ -273,6 +334,32 @@ public class RagService {
                 + values + (values.endsWith(".") ? " " : ". ")  // "mies." already ends the sentence
                 + "Wszystkie miejsca są w tabeli i zaznaczone w treści regulaminu. "
                 + "Przed podjęciem decyzji należy ustalić z klientem, która wartość obowiązuje.";
+    }
+
+    /** "§ 7 pkt 2 regulaminu klienta X zawiera 3 zapisy:" and every sentence with its citation number. */
+    private static String listPlace(RegulationPlace place, String clientName, List<RegulationFragment> sources) {
+        int count = sources.size();
+        String records = count == 1 ? "1 zapis" : count + (fewForm(count) ? " zapisy" : " zapisów");
+        String list = IntStream.range(0, count)
+                .mapToObj(i -> "[" + (i + 1) + "] " + (place.point() == null && sources.get(i).getPoint() != null
+                        ? "(pkt " + sources.get(i).getPoint() + ") " : "") + sources.get(i).getText())
+                .collect(Collectors.joining("\n"));
+        return place.label() + " regulaminu klienta " + clientName + " zawiera " + records
+                + (count == MAX_PLACE_SOURCES ? " (pokazuję pierwsze " + MAX_PLACE_SOURCES + ")" : "") + ":\n" + list;
+    }
+
+    /** "Czas reakcji w § 7 regulaminu klienta X: 25 godz. roboczych (pkt 3)." — only the values of that place. */
+    private static String describeAt(RegulationPlace place, String clientName, Facts facts) {
+        List<Integer> distinct = facts.values().stream().map(FactValue::value).distinct().toList();
+        String where = facts.values().stream().map(value -> "pkt " + value.point()).distinct()
+                .collect(Collectors.joining(", "));
+        String values = distinct.size() == 1 ? distinct.getFirst() + " " + facts.unit()
+                : distinct.subList(0, distinct.size() - 1).stream().map(String::valueOf).collect(Collectors.joining(", "))
+                        + " i " + distinct.getLast() + " " + facts.unit();
+        String text = facts.label() + " w " + place.label() + " regulaminu klienta " + clientName + ": " + values
+                + (place.point() == null ? " (" + where + ")" : "");
+        text += text.endsWith(".") ? "" : ".";
+        return distinct.size() > 1 ? text + " Już w tym miejscu regulamin podaje różne wartości." : text;
     }
 
     private ChatClient.ChatClientRequestSpec prompt(RagContext context) {
