@@ -1,6 +1,34 @@
 # EpPKa — odzyskany CRM i asystent regulaminów
 
-**RE:ENGINEER 2026.** Dostaliśmy kopię zapasową starego CRM z zaszyfrowanymi danymi i załącznikami. Odzyskaliśmy z niej wszystkie dane, przenieśliśmy je do PostgreSQL i napisaliśmy nowy backend, z którym dostarczony frontend działa bez żadnej zmiany. Do tego zbudowaliśmy asystenta, który odpowiada na pytania o regulaminy klientów i od razu pokazuje, gdzie regulamin sam sobie przeczy.
+Projekt zespołu na hackathon **RE:ENGINEER 2026**: odzyskaliśmy zaszyfrowane dane starego systemu CRM, przenieśliśmy je do PostgreSQL, napisaliśmy nowy backend pod niezmieniony frontend i dodaliśmy asystenta, który analizuje regulaminy klientów.
+
+**Spis treści:** [Zadanie](#zadanie) · [Rozwiązanie w skrócie](#rozwiązanie-w-skrócie) · [Wyniki](#wyniki-w-liczbach) · [Szczegóły](#szczegóły-rozwiązania) · [Dlaczego my](#dlaczego-nasze-rozwiązanie) · [Architektura](#architektura) · [Technologie](#technologie) · [Kompromisy](#kompromisy) · [Szybki start](#szybki-start) · [Uruchomienie i szczegóły](#uruchomienie-i-szczegóły)
+
+## Zadanie
+
+Firma korzysta z „Epickiego Portalu Klienta” (EpPKa). System nadal działa, ale jego autorzy są nieosiągalni, nikt nie ma kodu źródłowego, a rekordy, konta użytkowników i załączniki są zaszyfrowane.
+
+**Co dostaliśmy:** kopię bazy Firebird (`crm.fdb`, `crm.fbk`), katalog zaszyfrowanych załączników, stary backend (`crm-api/`), program szyfrujący pliki (`legacy-core/`), statyczny frontend portalu, wersję demonstracyjną starego systemu z jednym kontem (`uczestnik`, widzi tylko część danych) i docelowy schemat PostgreSQL (`schemat.sql`). Wszystko leży w `materialy/`.
+
+**Co trzeba było zrobić:**
+
+1. odzyskać wszystkie dane, w tym konta użytkowników (loginy, role, zakresy dostępu, skróty haseł) i załączniki;
+2. przenieść odzyskane dane do nowej bazy zgodnie ze schematem;
+3. napisać nowy backend zgodny z istniejącym frontendem;
+4. zbudować wyszukiwarkę opartą na RAG do analizy regulaminów przechowywanych w systemie.
+
+**Ograniczenia:** frontendu nie wolno modyfikować; skrótów haseł nie trzeba łamać, wystarczy je przenieść; wszystkie dane w zadaniu są fikcyjne.
+
+## Rozwiązanie w skrócie
+
+| Część zadania | Co zrobiliśmy | Jak to sprawdziliśmy |
+|---|---|---|
+| 1. Odzyskanie danych | Odtworzyliśmy szyfrowanie wierszy (AES-256-CBC + HMAC) i załączników (kontener `LGC1`); klucze wyciągamy z `CrmApi.dll` i `legacycore.exe` | 0 błędów HMAC, 272/272 pliki zgodne z SHA-256, dwa niezależne przebiegi identyczne co do bajtu |
+| 2. Migracja | Skrypty Python generują jeden `import.sql` zgodny z `schemat.sql`, import w jednej transakcji | Liczby wierszy zgodne we wszystkich 8 tabelach (4361 wierszy) |
+| 3. Backend | Spring Boot 3.5 / Java 21: szyfrowany protokół `/api`, sesje, role, zakresy, załączniki; frontend bez zmian | Test kontraktowy: 161/161 odpowiedzi takich jak w starym systemie |
+| 4. RAG | Asystent `/asystent/`: odpowiedzi z faktów, mapa sprzeczności, pytania otwarte z cytatami (lokalny model), pytania uzupełniające i o paragraf | Pomiar jakości: 2491 z 2492 pytań o znanej odpowiedzi |
+
+Najważniejsze odkrycie: **każdy ze 103 regulaminów przeczy sam sobie** — ten sam parametr umowy (np. termin reklamacji) występuje w nim z kilkoma różnymi wartościami. Zwykły RAG wybrałby jedną z nich i odpowiedział pewnym tonem. Nasz asystent pokazuje wszystkie, zaznacza je w treści regulaminu i mówi wprost, że wartość trzeba ustalić z klientem.
 
 ![Asystent regulaminów: odpowiedź z faktów, tabela wartości i zaznaczone miejsca w regulaminie](docs/img/02-fakty-sprzecznosci.png)
 
@@ -17,7 +45,7 @@
 | Odpowiedź o parametr umowy | **< 0,1 s**, bez modelu językowego |
 | Odpowiedź na pytanie otwarte | 5–15 s na CPU, strumieniowo, z cytatami |
 
-## Co zrobiliśmy
+## Szczegóły rozwiązania
 
 **1. Odzyskanie danych.** Tabele Firebird nazywają się `T1`…`T8`, a treść wierszy to jeden zaszyfrowany BLOB (AES-256-CBC + HMAC-SHA256, klucze z PBKDF2). Hasło do wierszy wyciągnęliśmy z zamaskowanej tabeli napisów w `CrmApi.dll`, hasło do załączników (kontener `LGC1`) składa się z kawałków w `legacycore.exe`. Znaczenie pól `a`, `b`, `c`… ustaliliśmy po zawartości i schemacie CRM. Całą drogę, z dowodami, opisuje [`docs/kak-my-dostali-dannye.md`](docs/kak-my-dostali-dannye.md); format szyfrowania — [`docs/krypto.md`](docs/krypto.md).
 
