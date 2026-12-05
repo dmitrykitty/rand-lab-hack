@@ -23,6 +23,20 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none
+  flyway:
+    # the organizers' tables already exist (created and filled by the import); our own tables start at V1
+    baseline-on-migrate: true
+    baseline-version: 0
+  ai:
+    ollama:
+      base-url: ${OLLAMA_URL:http://ollama:11434}
+      chat:
+        options:
+          model: ${OLLAMA_MODEL:qwen2.5:3b}
+          temperature: 0
+      embedding:
+        options:
+          model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
   http:
     client:
       connect-timeout: 5s

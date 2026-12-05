@@ -145,6 +145,8 @@ PostgreSQL 17  ◄── backend (Python WSGI, порт 9000) ◄── nginx + 
 13. Эталон ответов Python заморожен в `tests/contract/reference.json` (только хеши), Python-backend удалён, Java перенесена в корень (`pom.xml` + `src/`). Проверка по эталону: 0 расхождений (раздел 7.7).
 14. По просьбе команды Java-проект перенесён из корня в отдельную папку `backend/` (`backend/pom.xml`, `backend/src/`, `backend/Dockerfile`). Сборка и проверка по эталону: 0 расхождений.
 15. Java-backend переписан второй раз, на стандартные средства Spring Boot (Spring Data JPA, Bean Validation, `HttpSession`, Thymeleaf, Actuator), со слоями controller → service → repository → entity и единой иерархией исключений `CrmException` с `GlobalExceptionHandler`. Проверка по эталону: 0 расхождений после 5 осознанных изменений (раздел 7.5).
+16. RAG, этап A: индекс регламентов в PostgreSQL (pgvector) — предложения с эмбеддингами `bge-m3` и таблица фактов договора. По дороге нашли ошибку PostgreSQL 17.8 в образе pgvector (раздел 10.4) и перешли на образ с 17.12.
+17. Backend переразложен из пакетов по слоям в пакеты по функциям (`api`, `account`, `client`, `record`, `attachment`, `rag`, `common`), логика не менялась. Контрактный тест: 161/161.
 
 ---
 
@@ -217,25 +219,21 @@ Python-backend (раньше лежал в `backend/`, теперь удалён
 | Lombok | Геттеры, сеттеры, конструкторы (`@Getter`, `@Setter`, `@RequiredArgsConstructor`) |
 | Сессии | Стандартная `HttpSession` Servlet API: таймаут 30 мин, cookie `HttpOnly` + `SameSite=Strict` настроены в `application.yml` |
 
-### 7.3. Слои (`backend/src/main/java/pl/eppka/crm/`)
+### 7.3. Пакеты по функциям (`backend/src/main/java/pl/eppka/crm/`)
 
-```
-controller   ApiController (POST /api: расшифровать → ApiService → зашифровать), RagController (/rag)
-    ↓
-service      ApiService (switch по "op" → нужный сервис), AuthService, AccountService, ClientService, RecordService (контакты, дела, сделки, заказы),
-             AttachmentService, RagService, FormValidator
-    ↓
-repository   Spring Data JPA: ClientRepository, AccountRepository, ClientRecordRepository<T> (общие запросы
-             с фильтром области видимости) и его наследники для каждой таблицы
-    ↓
-entity       Client, Account, ClientScope, ClientRecord (общая часть: id, klient_id) → Contact, SupportCase,
-             Opportunity, SalesOrder, Attachment
+Код разложен **по функциям, а не по слоям**: всё про одну вещь лежит в одной папке, слой видно по имени класса (`…Controller`, `…Service`, `…Repository`). Сначала был вариант «по слоям» (`controller/`, `service/`, `repository/`, `entity/`, `dto/`), но читать его было неудобно: чтобы понять одну функцию, приходилось ходить по пяти папкам.
 
-dto          ApiRequest / ApiResponse / ApiError, формы записей с валидацией (ClientForm, ContactForm, ...)
-exception    CrmException + BadRequest, Unauthorized, Forbidden, NotFound; GlobalExceptionHandler
-security     FrameCipher (AES-GCM кадры /api), PasswordHasher (старые хеши PBKDF2)
-config       CrmProperties (путь к ключу USB, адрес и модель Ollama)
-```
+| Пакет | Что внутри |
+|---|---|
+| `api` | Протокол фронта: `ApiController` (расшифровать кадр → `ApiService` → зашифровать), `ApiService` (`switch` по `op` → нужный сервис), `ApiRequest`/`ApiResponse`/`ApiError`, `FrameCipher` (AES-GCM ключом USB) |
+| `account` | Вход и учётные записи: `Account`, `AccountRepository`, `AuthService` (логин, сессия), `AccountService` (администрирование), `AccountView`, `PasswordHasher` (старые хеши PBKDF2) |
+| `client` | Клиенты и области видимости: `Client`, `ClientScope`, их репозитории, `ClientService`, `ClientForm`, событие `RegulationChangedEvent` |
+| `record` | Контакты, дела, сделки, заказы: общая сущность `ClientRecord` и 4 наследника, их формы и репозитории (`ClientRecordRepository<T>` — общие запросы с фильтром видимости), `RecordService`, `FormValidator` |
+| `attachment` | Файлы клиентов: `Attachment`, `AttachmentRepository`, `AttachmentService` (загрузка, скачивание, проверка SHA-256) |
+| `rag` | Всё про регламенты: страница `/rag` (`RagController`, `RagService`), индекс (`RegulationIndexer`, `RegulationParser`, `RegulationSentence`, `ContractFact`, `ContractParameter`) |
+| `common` | `CrmException` и наследники, `GlobalExceptionHandler`, `CrmProperties` |
+
+Зависимости между пакетами идут в одну сторону: `api` → все сервисы; `record`, `attachment`, `rag` → `client` (видимость клиента); почти всё → `account` (текущий пользователь). `client` ничего не знает про `rag`: он только публикует событие «регламент изменился», а `rag` на него подписан.
 
 ### 7.4. Главные решения
 
@@ -282,7 +280,8 @@ config       CrmProperties (путь к ключу USB, адрес и модел
 - [x] Том Firebird пересоздан из `crm.fbk`, обычный дамп по README работает.
 - [x] Подробный рассказ о том, как добрались до данных: [kak-my-dostali-dannye.md](kak-my-dostali-dannye.md).
 - [x] Java-backend написан, совпадает с эталоном Python на 161 запросе, фронт работает. Python-backend удалён, Java в `backend/` (ветка `java-backend`, не закоммичено).
-- [ ] RAG «по-взрослому» (эмбеддинги + pgvector вместо полнотекстового поиска). Следующий этап.
+- [x] RAG, этап A: индекс регламентов (17 698 предложений с векторами, факты договора), раздел 10.
+- [ ] RAG, этапы B–E: поиск с определением клиента, ответ, страница `/asystent/`, измерение качества ([plan-rag.md](plan-rag.md)).
 - [ ] Ответ модели в RAG (`/rag` + Ollama) ещё ни разу не проверяли.
 
 ## 9. Что делать дальше
@@ -300,3 +299,42 @@ config       CrmProperties (путь к ключу USB, адрес и модел
 4. Следующий этап: RAG на эмбеддингах и ассистент в портале — план в [plan-rag.md](plan-rag.md). Главная находка анализа: каждый регламент противоречит сам себе (6 ключевых параметров по ~9 разных значений на документ).
 5. Перед сдачей прогнать всё с нуля: `down -v` → `up` → миграция.
 6. Закоммитить ветку `java-backend`, влить в `main` и запушить, когда всё проверено.
+
+## 10. RAG: этап A — индекс регламентов
+
+Задание: «wyszukiwarka wykorzystująca mechanizm RAG na potrzeby analizy przechowywanych regulaminów». Полный план — [plan-rag.md](plan-rag.md). Этап A строит то, по чему потом ищем.
+
+### 10.1. Что хранится
+
+| Таблица (наша, миграция Flyway `V1__regulation_index.sql`) | Что в ней | Сколько |
+|---|---|---|
+| `regulation_sentence` | Каждое предложение регламента: клиент, параграф («§ 3. Reklamacje»), номер пункта, смещение в тексте, текст и **вектор** `vector(1024)` (pgvector) | 17 698 строк у 103 клиентов |
+| `contract_fact` | Числовые параметры договора, найденные в предложениях: срок рекламации, срок расторжения, время реакции, срок оплаты, скидка, лимит ответственности и др. — **каждое вхождение** со ссылкой на предложение | ~8 600 строк |
+| `regulation_index_state` | Хеш текста регламента, который уже проиндексирован | 103 |
+
+### 10.2. Как строится
+
+- `RegulationParser` режет регламент на параграфы, пункты и предложения и запоминает смещение каждого предложения. Проверено: все 17 698 смещений точно указывают на текст в исходном регламенте.
+- `RegulationIndexer` (сервис) при старте backend в фоне (`@Async`) индексирует регламенты, у которых изменился хеш, а после создания или правки клиента в портале — этого клиента (событие Spring после коммита транзакции).
+- **Эмбеддинги** считает модель `bge-m3` в Ollama через **Spring AI** (`EmbeddingModel`). Регламенты собраны из шаблонов: из 17 698 предложений различных всего **550**, поэтому вектор считается один раз на текст и переиспользуется. Вся индексация 103 регламентов на CPU занимает **~40 секунд**.
+- **Факты** извлекаются регулярными выражениями (`ContractParameter`), без LLM — точно и без выдумок.
+- Если Ollama недоступна, индексация пишет предупреждение в лог и не мешает работе портала.
+
+### 10.3. Что уже видно
+
+- **Противоречия в регламентах подтверждены на индексе.** Шесть параметров встречаются ~10 раз на регламент с ~8,8 разными значениями в среднем. Например, Hydronet s.c., срок подачи рекламации: 24 (§ 1 п. 2), 10 (§ 1 п. 3), 2 (§ 2 п. 1), 17 (§ 2 п. 2), 11 (§ 5 п. 1), 5 дней (§ 9 п. 5). Срок рассмотрения рекламации (14 дней) и срок вступления изменений регламента — везде одно значение.
+- **Векторный поиск понимает словоформы:** «Ile dni mam na zgłoszenie **reklamacji**?» находит «**Reklamację** składa się…» (старый полнотекстовый поиск этого не умел).
+- **И ошибается без помощи:** «W jakim czasie firma reaguje na awarię?» находит пункты про рекламации, а не «Czas reakcji na zgłoszenie…». Поэтому на этапе B добавляем ключевые слова (гибридный поиск) и определение темы вопроса; этот вопрос — тестовый случай.
+
+### 10.4. Найденная ошибка PostgreSQL
+
+После перехода на образ `pgvector/pgvector:0.8.1-pg17` старый полнотекстовый поиск `/rag` перестал находить фрагменты — контрактный тест сразу показал расхождение. В логах: `invalid byte sequence for encoding "UTF8": 0xc4`. Причина: внутри образа PostgreSQL **17.8**, где `substring()` по длинным текстам с польскими буквами (хранятся сжатыми, TOAST) режет двухбайтовый символ пополам. Прежний образ `postgres:17-alpine` был 17.12. Перешли на `pgvector/pgvector:0.8.7-pg17` (PostgreSQL 17.12) — ошибка ушла, контрактный тест снова 161/161.
+
+### 10.5. Как запустить
+
+```bash
+docker compose --profile rag up -d --wait --build
+```
+
+Профиль `rag` поднимает Ollama и скачивает `qwen2.5:3b` (ответы) и `bge-m3` (эмбеддинги), ~3 ГБ при первом запуске. Индексация стартует сама; в логе backend: `Indexed regulations of 103 clients`.
+
