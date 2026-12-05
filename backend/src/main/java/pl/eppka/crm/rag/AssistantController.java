@@ -3,6 +3,7 @@ package pl.eppka.crm.rag;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -79,11 +80,12 @@ public class AssistantController {
             throw new BadRequestException("Nieprawidłowy identyfikator klienta.");
         }
         Integer clientId = client == null || client.isNull() ? null : client.intValue();
-        RagContext context = prepare(question, clientId, body.fragment(), user);
+        RagContext context = prepare(question, clientId, body.fragment(), previous(body.poprzedni()), user);
         List<Source> sources = IntStream.range(0, context.sources().size())
                 .mapToObj(index -> Source.from(index + 1, context.sources().get(index))).toList();
         List<ServerSentEvent<Object>> prefix = new ArrayList<>();
-        prefix.add(event("kontekst", new Context(context.clientId(), context.clientName(), context.parameter())));
+        prefix.add(event("kontekst", new Context(context.clientId(), context.clientName(), context.parameter(),
+                context.carried())));
         prefix.add(event("zrodla", sources));
         if (context.facts() != null) {
             prefix.add(event("fakty", ParameterFacts.from(context.parameter(), context.facts())));
@@ -100,9 +102,10 @@ public class AssistantController {
                 }));
     }
 
-    private RagContext prepare(String question, Integer clientId, Fragment fragment, Account user) {
+    private RagContext prepare(String question, Integer clientId, Fragment fragment, PreviousQuestion previous,
+                               Account user) {
         if (fragment == null) {
-            return rag.prepareAssistant(question, clientId, user);
+            return rag.prepareAssistant(question, clientId, previous, user);
         }
         JsonNode position = fragment.pozycja();
         JsonNode text = fragment.tekst();
@@ -113,11 +116,29 @@ public class AssistantController {
         return rag.prepareSelection(question, clientId, position.intValue(), text.textValue(), user);
     }
 
+    /** The previous question only helps to understand a follow-up, so a malformed one is ignored, not rejected. */
+    private static PreviousQuestion previous(Previous previous) {
+        if (previous == null) {
+            return null;
+        }
+        JsonNode client = previous.klientId();
+        Integer clientId = client != null && client.isIntegralNumber() && client.canConvertToInt() ? client.intValue() : null;
+        JsonNode name = previous.parametr();
+        ContractParameter parameter = name != null && name.isTextual()
+                ? Arrays.stream(ContractParameter.values()).filter(value -> value.name().equals(name.textValue()))
+                        .findFirst().orElse(null)
+                : null;
+        return clientId == null && parameter == null ? null : new PreviousQuestion(clientId, parameter);
+    }
+
     private static ServerSentEvent<Object> event(String name, Object data) {
         return ServerSentEvent.builder(data).event(name).build();
     }
 
-    record Question(JsonNode pytanie, JsonNode klientId, Fragment fragment) {}
+    record Question(JsonNode pytanie, JsonNode klientId, Fragment fragment, Previous poprzedni) {}
+
+    /** What the previous answer's "kontekst" event said: {"klientId": 12, "parametr": "NOTICE_PERIOD_MONTHS"}. */
+    record Previous(JsonNode klientId, JsonNode parametr) {}
 
     record Fragment(JsonNode pozycja, JsonNode tekst) {}
 
@@ -125,7 +146,8 @@ public class AssistantController {
 
     record Regulation(Integer klientId, String klient, String tekst) {}
 
-    private record Context(Integer klientId, String klient, ContractParameter parametr) {}
+    /** @param przeniesione what was taken from the previous question: "klient", "parametr" */
+    private record Context(Integer klientId, String klient, ContractParameter parametr, List<String> przeniesione) {}
 
     record ParameterFacts(ContractParameter parametr, String etykieta, String jednostka,
                           List<FactValue> wartosci, boolean sprzeczne) {

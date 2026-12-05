@@ -55,7 +55,7 @@ class AssistantControllerTest {
     void emitsMetadataBeforeAnswerChunks() throws Exception {
         when(auth.currentUser(any())).thenReturn(user);
         RagContext context = new RagContext("Co dalej?", 1, "Klient", null, null, List.of(), null);
-        when(rag.prepareAssistant("Co dalej?", 1, user)).thenReturn(context);
+        when(rag.prepareAssistant("Co dalej?", 1, null, user)).thenReturn(context);
         when(rag.streamAnswer(context)).thenReturn(Flux.just("Pierwszy", " fragment").delayElements(Duration.ofMillis(20)));
 
         String body = stream();
@@ -68,7 +68,7 @@ class AssistantControllerTest {
     void reportsModelFailureAfterSources() throws Exception {
         when(auth.currentUser(any())).thenReturn(user);
         RagContext context = new RagContext("Co dalej?", 1, "Klient", null, null, List.of(), null);
-        when(rag.prepareAssistant("Co dalej?", 1, user)).thenReturn(context);
+        when(rag.prepareAssistant("Co dalej?", 1, null, user)).thenReturn(context);
         when(rag.streamAnswer(context)).thenReturn(Flux.error(new IllegalStateException("test")));
 
         String body = stream();
@@ -84,7 +84,7 @@ class AssistantControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON)).andExpect(jsonPath("$.kod").value(401));
         mvc.perform(question()).andExpect(status().isForbidden()).andExpect(jsonPath("$.kod").value(403));
         doReturn(user).when(auth).currentUser(any());
-        when(rag.prepareAssistant("Co dalej?", 1, user)).thenThrow(new NotFoundException());
+        when(rag.prepareAssistant("Co dalej?", 1, null, user)).thenThrow(new NotFoundException());
         mvc.perform(question().header("X-CRM", "1")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.kod").value(404));
     }
@@ -123,12 +123,12 @@ class AssistantControllerTest {
         RagService service = new RagService(new QuestionAnalyzer(clients), sentences, facts, clients, embeddings,
                 mock(ChatClient.Builder.class, RETURNS_SELF));
 
-        RagContext context = service.prepareAssistant("CO  UMIESZ?!", null, user);
+        RagContext context = service.prepareAssistant("CO  UMIESZ?!", null, null, user);
         assertThat(context.sources()).isEmpty();
         assertThat(service.streamAnswer(context).blockFirst()).startsWith("Pomagam analizować regulaminy");
         verifyNoInteractions(clients, sentences, facts, embeddings);
 
-        assertThatThrownBy(() -> service.prepareAssistant("Co umiesz?", 1, user))
+        assertThatThrownBy(() -> service.prepareAssistant("Co umiesz?", 1, null, user))
                 .isInstanceOf(NotFoundException.class);
     }
 

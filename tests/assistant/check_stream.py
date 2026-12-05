@@ -13,8 +13,11 @@ HEADERS = {"Content-Type": "application/json", "Accept": "text/event-stream", "X
 FACT_QUESTION = "Jaki jest czas reakcji na zgłoszenie?"
 
 
-def question(text, client_id):
-    return json.dumps({"pytanie": text, "klientId": client_id}).encode()
+def question(text, client_id, previous=None):
+    body = {"pytanie": text, "klientId": client_id}
+    if previous:
+        body["poprzedni"] = previous
+    return json.dumps(body).encode()
 
 
 def request_json(backend, path, status, *, account=None, data=None, headers=None):
@@ -26,8 +29,8 @@ def request_json(backend, path, status, *, account=None, data=None, headers=None
     return body
 
 
-def stream(backend, text, client_id):
-    req = Request(backend.url + ROOT_PATH + "/pytanie", data=question(text, client_id), headers=HEADERS)
+def stream(backend, text, client_id, previous=None):
+    req = Request(backend.url + ROOT_PATH + "/pytanie", data=question(text, client_id, previous), headers=HEADERS)
     events = []
     start = perf_counter()
     with backend.client("t-admin").open(req, timeout=180) as response:
@@ -47,6 +50,30 @@ def stream(backend, text, client_id):
                 event_name = None
                 data = []
     return events
+
+
+def follow_up(backend, clients):
+    """Stage G2: the page sends what the previous answer was about; the server carries the client or the topic."""
+    names = {client["nazwa"]: client["id"] for client in clients}
+    first, second = names.get("Pensjonat Jakubowski s.c."), names.get("Hydronet s.c.")
+    assert first and second, "The follow-up scenario needs the full import (Pensjonat Jakubowski, Hydronet)"
+    steps = [
+        ("Termin reklamacji u Pensjonatu Jakubowski?", first, "COMPLAINT_DEADLINE_DAYS", []),
+        ("A okres wypowiedzenia?", first, "NOTICE_PERIOD_MONTHS", ["klient"]),
+        ("A dla Hydronet s.c.?", second, "NOTICE_PERIOD_MONTHS", ["parametr"]),
+        ("Kto rozstrzyga spory?", None, None, []),
+    ]
+    previous = None
+    for text, client_id, parameter, carried in steps:
+        events = stream(backend, text, None, previous)
+        context = events[0][1]
+        assert events[0][0] == "kontekst", text
+        actual = (context["klientId"], context["parametr"], context["przeniesione"])
+        assert actual == (client_id, parameter, carried), f"{text}: {actual}"
+        if parameter:
+            assert "fakty" in [name for name, _, _ in events], f"{text}: expected facts"
+        previous = {"klientId": context["klientId"], "parametr": context["parametr"]}
+    print("Follow-up questions: client and topic carried over as expected.")
 
 
 def check(backend, open_question):
@@ -92,10 +119,13 @@ def check(backend, open_question):
     assert facts[2][1] == expected_fact
     print(f"Fact: first text {facts[3][2]:.3f}s, completed {facts[-1][2]:.3f}s")
 
+    follow_up(backend, clients)
+
     generated = stream(backend, open_question, fact_client_id)
     names = [name for name, _, _ in generated]
     chunks = [elapsed for name, body, elapsed in generated if name == "tekst" and body["tekst"]]
-    assert names == ["kontekst", "zrodla", *["tekst"] * len(chunks), "koniec"], names
+    warning = ["ostrzezenie"] if "ostrzezenie" in names else []  # weak match (stage G1) is allowed
+    assert names == ["kontekst", "zrodla", *warning, *["tekst"] * len(chunks), "koniec"], names
     assert generated[1][1], "Open question must retrieve sources"
     assert len(chunks) > 1 and chunks[0] < chunks[-1], "Expected incremental model output"
     print(f"Open question: sources {generated[1][2]:.3f}s, first text {chunks[0]:.3f}s, "

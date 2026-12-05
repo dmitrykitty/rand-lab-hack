@@ -95,7 +95,7 @@ public class RagService {
     }
 
     public RagAnswer ask(String question, Integer clientId, Account user) {
-        RagContext context = prepare(question, clientId, user);
+        RagContext context = prepare(question, clientId, null, user);
         try {
             return new RagAnswer(context.clientName(), context.facts(), answer(context), null, context.sources());
         } catch (RuntimeException e) {
@@ -104,9 +104,9 @@ public class RagService {
         }
     }
 
-    RagContext prepareAssistant(String question, Integer clientId, Account user) {
+    RagContext prepareAssistant(String question, Integer clientId, PreviousQuestion previous, Account user) {
         if (!analyzer.asksAboutCapabilities(question)) {
-            return prepare(question, clientId, user);
+            return prepare(question, clientId, previous, user);
         }
         String clientName = clientId == null ? null
                 : analyzer.resolveClient(question, clientId, user).orElseThrow().getName();
@@ -146,9 +146,21 @@ public class RagService {
                 + " w dni robocze. Nie określa, które dni tygodnia są dniami roboczymi.";
     }
 
-    private RagContext prepare(String question, Integer clientId, Account user) {
+    private RagContext prepare(String question, Integer clientId, PreviousQuestion previous, Account user) {
         Optional<Client> client = analyzer.resolveClient(question, clientId, user);
         ContractParameter parameter = analyzer.detectParameter(question).orElse(null);
+        List<String> carried = new ArrayList<>();
+        if (previous != null && client.isEmpty() && previous.clientId() != null
+                && (parameter != null || analyzer.isFollowUp(question))) {
+            // "A okres wypowiedzenia?" — same client, new topic
+            client = clients.findVisibleById(previous.clientId(), user.getScope());
+            client.ifPresent(found -> carried.add("klient"));
+        } else if (previous != null && client.isPresent() && parameter == null && previous.parameter() != null
+                && analyzer.asksOnlyAboutClient(question, client.get())) {
+            // "A dla Pensjonatu Jakubowski?" — new client, same topic
+            parameter = previous.parameter();
+            carried.add("parametr");
+        }
         Integer resolvedId = client.map(Client::getId).orElse(null);
         String clientName = client.map(Client::getName).orElse(null);
 
@@ -159,10 +171,11 @@ public class RagService {
                 List<RegulationFragment> evidence = unique(sentences.findFragments(
                         found.stream().map(fact -> fact.getSentence().getId()).toList()));
                 return new RagContext(question, resolvedId, clientName, parameter, summary, evidence,
-                        describe(clientName, summary));
+                        describe(clientName, summary), null, List.copyOf(carried));
             }
         }
-        String searchText = client.map(c -> analyzer.withoutClientName(question, c)).orElse(question);
+        String searchText = carried.contains("parametr") ? parameter.getLabel()
+                : client.map(c -> analyzer.withoutClientName(question, c)).orElse(question);
         List<RegulationFragment> sources = search(searchText, resolvedId, user);
         String preparedAnswer = null;
         String warning = null;
@@ -180,7 +193,8 @@ public class RagService {
         } else if (best != null && best < WEAK_MATCH) {
             warning = WEAK_MATCH_WARNING;
         }
-        return new RagContext(question, resolvedId, clientName, parameter, null, sources, preparedAnswer, warning);
+        return new RagContext(question, resolvedId, clientName, parameter, null, sources, preparedAnswer, warning,
+                List.copyOf(carried));
     }
 
     Map<ContractParameter, Facts> clientFacts(Integer clientId, Account user) {

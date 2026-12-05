@@ -40,6 +40,42 @@ class QuestionAnalyzerTest {
                 .isEqualTo("Gdzie pracuje się dla");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            A okres wypowiedzenia?                     | true
+            I czas reakcji?                            | true
+            a co z rabatem?                            | true
+            Co z płatnościami?                         | true
+            A dlaczego?                                | true
+            Hydronet?                                  | true
+            Do kiedy?                                  | true
+            Kto rozstrzyga spory?                      | false
+            Jaki jest okres wypowiedzenia?             | false
+            W jakim terminie składa się reklamację?    | false
+            Ile trwa rozpatrzenie reklamacji?          | false
+            Awaria serwera w nocy — kto ją usuwa i jak szybko? | false
+            """)
+    void recognisesFollowUpQuestions(String question, boolean followUp) {
+        assertThat(analyzer.isFollowUp(question)).isEqualTo(followUp);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            A dla Pensjonatu Jakubowski?                  | true
+            A dla Pensjonat Jakubowski s.c.?              | true
+            A u Pensjonatu Jakubowskiego?                 | true
+            Pensjonat Jakubowski?                         | true
+            A jak to wygląda w Pensjonacie Jakubowski?    | true
+            A dlaczego u Pensjonatu Jakubowski?           | false
+            Kto rozstrzyga spory w Pensjonacie Jakubowski? | false
+            """)
+    void keepsTheTopicOnlyWhenTheQuestionNamesJustTheClient(String question, boolean onlyClient) {
+        Client client = new Client();
+        client.setName("Pensjonat Jakubowski s.c.");
+
+        assertThat(analyzer.asksOnlyAboutClient(question, client)).isEqualTo(onlyClient);
+    }
+
     @Test
     void keywordsAreAnOrQueryWithPrefixes() {
         assertThat(analyzer.keywords("Jaki jest termin reklamacji?")).isEqualTo("termin:* | reklamacji:*");

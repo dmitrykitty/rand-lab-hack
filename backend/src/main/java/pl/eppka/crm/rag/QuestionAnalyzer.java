@@ -35,12 +35,50 @@ class QuestionAnalyzer {
     private static final Set<String> HELP_QUESTIONS = Set.of(
             "co umiesz", "co potrafisz", "co robisz", "co możesz zrobić", "w czym możesz pomóc",
             "w czym możesz mi pomóc", "jakie pytania mogę zadać", "jak działa asystent");
+    /** "A okres wypowiedzenia?", "I czas reakcji?", "A co z rabatem?" continue the previous question. */
+    private static final Pattern FOLLOW_UP_START = Pattern.compile("^(?:a|i|oraz|to|co z|jak z)\\b",
+            Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Set<String> QUESTION_WORDS = Set.of("jaki", "jaka", "jakie", "jakim", "jakiej", "jakich",
+            "kto", "co", "gdzie", "kiedy", "ile", "czy", "jak", "dlaczego", "czemu", "który", "która", "które");
+    private static final int SHORT_QUESTION_WORDS = 4;
+    /** Words that may surround a client's name in "A dla Pensjonatu Jakubowski?" without changing the topic. */
+    private static final Set<String> CLIENT_ONLY_FILLER = Set.of("a", "i", "oraz", "to", "dla", "u", "w", "przy",
+            "co", "z", "ze", "jak", "tak", "samo", "też", "również", "tym", "tego", "wygląda", "jest", "ma",
+            "klient", "klienta", "kliencie", "firma", "firmy", "firmie", "przypadku", "regulaminie");
 
     private final ClientRepository clients;
 
     boolean asksAboutCapabilities(String question) {
         String text = question.toLowerCase(Locale.ROOT).replaceAll("[?!.,]+$", "").strip().replaceAll("\\s+", " ");
         return HELP_QUESTIONS.contains(text);
+    }
+
+    /**
+     * A question that continues the previous one instead of starting a new topic: it starts with a conjunction
+     * ("A okres wypowiedzenia?") or is short and does not start with a question word ("Hydronet?").
+     */
+    boolean isFollowUp(String question) {
+        String text = normalized(question);
+        if (FOLLOW_UP_START.matcher(text).find()) {
+            return true;
+        }
+        List<String> words = words(text);
+        return !words.isEmpty() && words.size() <= SHORT_QUESTION_WORDS && !QUESTION_WORDS.contains(words.getFirst());
+    }
+
+    /** "A dla Pensjonatu Jakubowski?": the question names the client and nothing else, so the topic stays. */
+    boolean asksOnlyAboutClient(String question, Client client) {
+        Set<String> nameWords = Set.copyOf(words(normalized(client.getName())));  // short parts: "s.c.", "S.A."
+        return words(normalized(withoutClientName(question, client))).stream()
+                .allMatch(word -> CLIENT_ONLY_FILLER.contains(word) || nameWords.contains(word));
+    }
+
+    private static String normalized(String question) {
+        return question.toLowerCase(Locale.ROOT).strip().replaceAll("\\s+", " ");
+    }
+
+    private static List<String> words(String text) {
+        return WORD.matcher(text).results().map(match -> match.group()).toList();
     }
 
     Optional<Client> resolveClient(String question, Integer clientId, Account user) {

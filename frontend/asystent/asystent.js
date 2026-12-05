@@ -648,7 +648,8 @@ function startTurn(question, conversation, excerpt) {
     const article = element("article", "", "turn");
     article.tabIndex = -1;
     const turn = {
-        id: nextTurn++, article, question, conversation, clientId: null, sources: [], pending: "", waiting: true,
+        id: nextTurn++, article, question, conversation, clientId: null, parameter: null, contextKnown: false,
+        sources: [], pending: "", waiting: true,
         excerpt,
         context: element("p", "", "turn-context"),
         facts: element("div"),
@@ -694,18 +695,38 @@ function renderTurnSources(turn) {
     }
 }
 
+/** A part of the context line; what came from the previous question is marked, so a wrong guess is visible. */
+function contextPart(text, carried) {
+    const part = element("span", text);
+    if (carried) {
+        part.className = "context-carried";
+        part.append(element("span", " (z poprzedniego pytania)", "context-carried-note"));
+    }
+    return part;
+}
+
+/** What the last answered question was about: the server keeps no conversation state. */
+function previousContext(conversation) {
+    const turn = conversation.turns.findLast(turn => turn.contextKnown);
+    return turn && (turn.clientId || turn.parameter) ? { klientId: turn.clientId, parametr: turn.parameter } : null;
+}
+
 function onEvent(turn, name, data) {
     switch (name) {
         case "kontekst": {
             turn.clientId = data.klientId;
+            turn.parameter = data.parametr;
+            turn.contextKnown = true;
             if (activeSourceTurn === turn && !turn.excerpt && !clientSelect.value && turn.clientId) {
                 openRegulation(turn.clientId);
             }
-            const context = ["Klient: " + (data.klient || "nie wskazano")];
+            const carried = data.przeniesione ?? [];
+            const parts = [contextPart("Klient: " + (data.klient || "nie wskazano"), carried.includes("klient"))];
             if (data.parametr) {
-                context.push("Temat: " + (parameterLabels[data.parametr] ?? data.parametr));
+                parts.push(contextPart("Temat: " + (parameterLabels[data.parametr] ?? data.parametr),
+                    carried.includes("parametr")));
             }
-            turn.context.textContent = context.join(" · ");
+            turn.context.replaceChildren(...parts.flatMap((part, index) => index ? [" · ", part] : [part]));
             turn.context.hidden = false;
             break;
         }
@@ -813,8 +834,12 @@ async function askQuestion(question, excerpt) {
         conversation.draft = "";
     }
     setChatStatus(conversation, "Wyszukiwanie źródeł…");
+    const previous = previousContext(conversation);
     const turn = startTurn(question, conversation, excerpt);
     const data = { pytanie: question, klientId: clientSelect.value ? Number(clientSelect.value) : null };
+    if (previous && !excerpt) {
+        data.poprzedni = previous;
+    }
     if (excerpt) {
         data.klientId = excerpt.clientId;
         data.fragment = { pozycja: excerpt.position, tekst: excerpt.text };

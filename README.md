@@ -116,13 +116,13 @@ Użyj sesji zalogowanego użytkownika portalu. Żądanie POST wymaga nagłówka 
 | `GET /asystent/api/klienci` | Lista widocznych klientów z regulaminami w postaci `[{id,nazwa}]` |
 | `GET /asystent/api/fakty?klientId=123` | Osiem parametrów, z wartościami i ich lokalizacją w regulaminie oraz flagą `sprzeczne`. Pusta lista wartości oznacza brak danych o parametrze. |
 | `GET /asystent/api/regulamin?klientId=123` | Pełny tekst regulaminu widocznego klienta w postaci `{klientId,klient,tekst}` |
-| `POST /asystent/api/pytanie` | JSON `{"pytanie":"Jaki jest czas reakcji?","klientId":123}` z opcjonalnym `klientId`. Odpowiedź to `text/event-stream`. |
+| `POST /asystent/api/pytanie` | JSON `{"pytanie":"Jaki jest czas reakcji?","klientId":123}` z opcjonalnym `klientId` i opcjonalnym `poprzedni: {"klientId":123,"parametr":"NOTICE_PERIOD_MONTHS"}` (kontekst poprzedniego pytania). Odpowiedź to `text/event-stream`. |
 
 Wybór klienta otwiera jego regulamin i historię pytań. Kliknięcie cytatu lub wartości w tabeli przewija regulamin do odpowiedniego zdania i podświetla je.
 
 Zaznaczenie tekstu regulaminu otwiera pole „Zapytaj o zaznaczenie”. Pytanie, cytat i odpowiedź trafiają do czatu. Żądanie POST zawiera wtedy `klientId` i pole `fragment` w postaci `{pozycja,tekst}`. Pozycja jest liczona od 1 w jednostkach UTF-16, a backend porównuje zaznaczenie z aktualnym regulaminem klienta.
 
-Każde zdarzenie SSE zawiera JSON. `kontekst` podaje `klientId`, `klient` i `parametr`. Po nim przychodzą `zrodla` z numerami cytatów i opcjonalne `fakty` w formacie takim jak w analizie klienta. Kolejne zdarzenia `tekst` zawierają pole `tekst`. Sukces kończy się zdarzeniem `koniec`, a błąd modelu zdarzeniem `blad`. Błędy przed rozpoczęciem strumienia zwracają właściwy status HTTP oraz JSON `{"kod":404,"blad":"…"}`.
+Każde zdarzenie SSE zawiera JSON. `kontekst` podaje `klientId`, `klient`, `parametr` i `przeniesione` — co zostało wzięte z poprzedniego pytania (`klient`, `parametr`). Pytanie uzupełniające („A okres wypowiedzenia?”, „A dla Hydronet s.c.?”) korzysta z pola `poprzedni`; serwer nie przechowuje stanu rozmowy, a klient wybrany z listy zawsze ma pierwszeństwo. Po nim przychodzą `zrodla` z numerami cytatów i opcjonalne `fakty` w formacie takim jak w analizie klienta. Kolejne zdarzenia `tekst` zawierają pole `tekst`. Sukces kończy się zdarzeniem `koniec`, a błąd modelu zdarzeniem `blad`. Błędy przed rozpoczęciem strumienia zwracają właściwy status HTTP oraz JSON `{"kod":404,"blad":"…"}`.
 
 Sprawdzenie od zera używa oddzielnego projektu i zachowuje bazę uruchomionego portalu. Polecenie `down -v` usuwa bazę oraz pobrane modele tylko w projekcie `eppka-assistant-test`. Skrypt pomiarowy zakłada pełny import i zapisuje w tym projekcie konta testowe z losowym hasłem.
 
