@@ -15,11 +15,8 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    init: true
+  import:
+    image: postgres:17-alpine
     depends_on:
       postgres:
         condition: service_healthy
@@ -28,7 +25,29 @@ services:
       PGDATABASE: crm
       PGUSER: crm
       PGPASSWORD: ${POSTGRES_PASSWORD:-crm}
-      CRM_SESSION_KEY: ${CRM_SESSION_KEY:?Ustaw CRM_SESSION_KEY w .env}
+    entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, -f, /bootstrap/import.sql]
+    volumes:
+      - ./backend/import.sql:/bootstrap/import.sql:ro
+      - type: bind
+        source: ${CRM_IMPORT_SQL:-./odzyskane/import.sql}
+        target: /bootstrap/dane.sql
+        read_only: true
+        bind:
+          create_host_path: false
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    init: true
+    depends_on:
+      import:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGDATABASE: crm
+      PGUSER: crm
+      PGPASSWORD: ${POSTGRES_PASSWORD:-crm}
+      CRM_SESSION_KEY: ${CRM_SESSION_KEY:-}
       CRM_SECURE_COOKIE: ${CRM_SECURE_COOKIE:-0}
       CRM_USB_KEY: /usb/klucz.bin
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
@@ -51,6 +70,20 @@ services:
     profiles: [rag]
     volumes:
       - modele:/root/.ollama
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  model:
+    image: ollama/ollama:latest
+    profiles: [rag]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: [pull, "${OLLAMA_MODEL:-qwen2.5:3b}"]
 volumes:
   dane:
   modele:
